@@ -77,6 +77,14 @@
 | 别的通道 700ms 内、90px 内点过同一个点 | 让路（广告已关、规则还拿着旧坐标） |
 | **同一个通道**（不管第几条规则、第几步） | **一律放行，零等待** |
 
+## 和别的方案比
+
+| 方案 | 要 root | 要配规则 | 免订阅可用 | 后台耗电 |
+|---|---|---|---|---|
+| Xposed / LSPosed 模块 | 要 | 否 | 是 | 低 |
+| 纯订阅规则（如 GKD） | 否 | **要** | 否 | 低 |
+| **灵犀跳跃** | 否 | 可选 | **是** | 低（无轮询、无服务） |
+
 ## 为什么快
 
 | 环节 | 通常实现 | 这里 |
@@ -106,6 +114,12 @@
 3. 在「灵犀喂养」输入激活码，或在订阅里添加规则。
 
 覆盖安装即可升级，设置与规则都会保留。
+
+喜欢自动更新的话，用 Obtainium 订阅这个仓库，之后有新版本它会自己装：
+
+```text
+obtainium://add/https://github.com/zhaodebing/lingxi-jump
+```
 
 **签名证书 SHA-256**
 
@@ -161,4 +175,5 @@ apksigner sign --ks release.jks --ks-key-alias lingxi \
 点个 ⭐ 能让更多人看到；转发给同样被开屏广告烦的人，比什么都管用。
 
 - 落地页（适合分享）：https://zhaodebing.github.io/lingxi-jump/
+- 后面打算做什么：[ROADMAP.md](ROADMAP.md)
 - 一键发微博：https://service.weibo.com/share/share.php?url=https%3A%2F%2Fzhaodebing.github.io%2Flingxi-jump%2F&title=%E7%81%B5%E7%8A%80%E8%B7%B3%E8%B7%83%20%C2%B7%20%E5%AE%89%E5%8D%93%E5%BC%80%E5%B1%8F%E5%B9%BF%E5%91%8A%E8%B7%B3%E8%BF%87%EF%BC%8C%E5%85%8D%20root%20%E4%B8%8D%E8%81%94%E7%BD%91

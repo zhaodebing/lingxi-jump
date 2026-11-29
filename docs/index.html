@@ -192,7 +192,7 @@
           <a class="btn btn-primary" href="https://github.com/zhaodebing/lingxi-jump/releases/latest">下载最新版</a>
           <a class="btn btn-ghost" href="https://github.com/zhaodebing/lingxi-jump">查看源码</a>
         </div>
-        <p class="meta">v3.10.0 · Android 8.0 及以上 · 无需 root · 无账号</p>
+        <p class="meta">v3.10.0 · Android 8.0 及以上 · 无需 root · 无账号<span id="lx-stars"></span></p>
       </div>
       <div class="hero-card">
         <img src="icon.png" alt="灵犀跳跃图标" />
@@ -295,6 +295,16 @@
         <p>覆盖安装即可升级，设置与规则都会保留。</p>
       </div>
       <div class="cards" style="grid-template-columns:1fr 1fr">
+        <div class="card">
+          <h3>以后有新版本？交给 Obtainium</h3>
+          <p style="line-height:1.9">
+            装一次就可以自动跟着仓库更新，不用每次回来手动下载：<br />
+            <a class="pill" href="obtainium://add/https://github.com/zhaodebing/lingxi-jump" style="margin-top:10px">用 Obtainium 订阅</a>
+          </p>
+          <p style="margin-top:10px;font-size:13px;color:var(--foot)">
+            没装 Obtainium 会提示打开失败，忽略即可 —— 它只是给喜欢自动更新的用户准备的一步。
+          </p>
+        </div>
         <div class="card">
           <h3>三步</h3>
           <p style="line-height:2">
@@ -431,6 +441,17 @@
   document.getElementById('lx-qzone').href = 'https://sns.qzone.qq.com/cgi-bin/qzshare/cgi_qzshare_onekey?url=' + encodeURIComponent(q) + '&title=' + t;
   document.getElementById('lx-tg').href = 'https://t.me/share/url?url=' + encodeURIComponent(q) + '&text=' + t;
   document.getElementById('lx-x').href = 'https://twitter.com/intent/tweet?url=' + encodeURIComponent(q) + '&text=' + t;
+  var starsEl = document.getElementById('lx-stars');
+  if (starsEl) {
+    fetch('https://api.github.com/repos/zhaodebing/lingxi-jump')
+      .then(function(r){ return r.json() })
+      .then(function(d){
+        if (d && typeof d.stargazers_count === 'number' && d.stargazers_count > 0) {
+          starsEl.textContent = ' · ★ ' + d.stargazers_count;
+        }
+      })
+      .catch(function(){});
+  }
 })();
 </script>
 </body>
