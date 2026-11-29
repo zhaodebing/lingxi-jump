@@ -12,8 +12,11 @@
 <meta property="og:url" content="https://zhaodebing.github.io/lingxi-jump/" />
 <meta property="og:title" content="灵犀跳跃 · 开屏广告跳过（安卓 · 免 root · 开源）" />
 <meta property="og:description" content="内置词表 + 订阅规则双通道，一个点击出口，跨通道去重、同通道零等待。免 root、不联网、不采集数据。" />
-<meta property="og:image" content="https://zhaodebing.github.io/lingxi-jump/icon.png" />
-<meta name="twitter:card" content="summary" />
+<meta property="og:image" content="https://zhaodebing.github.io/lingxi-jump/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://zhaodebing.github.io/lingxi-jump/og.png" />
 <link rel="icon" href="icon.png" />
 <script type="application/ld+json">
 {
@@ -133,6 +136,24 @@
   details p{margin:10px 0 0;color:var(--sub);font-size:14.5px}
   code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#0d1512;border:1px solid var(--line);
     padding:2px 6px;border-radius:6px;color:#cfe6da}
+  /* share */
+  .share{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media (max-width:860px){.share{grid-template-columns:1fr}}
+  .share-box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .share-title{font-weight:600;margin:0 0 4px}
+  .share-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;
+    border:1px solid var(--line);font-size:14px;color:var(--text);background:#101714;cursor:pointer}
+  .pill:hover{border-color:#2c3f36}
+  .copybar{margin-top:14px;font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;
+    background:#0d1512;border:1px solid var(--line);border-radius:10px;padding:11px 13px;color:#9fb3a8}
+  .qr-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  .qr-wrap img{width:164px;height:164px;border-radius:12px;background:#fff;padding:8px}
+  .qr-wrap span{font-size:12.5px;color:var(--foot)}
+  #lx-toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%) translateY(12px);
+    background:#16241d;border:1px solid #2c3f36;color:#e8f0eb;padding:10px 16px;border-radius:999px;
+    font-size:14px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
+  #lx-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
   footer{border-top:1px solid var(--line);padding:34px 0 48px;color:var(--foot);font-size:13.5px}
   .foot-grid{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
   .foot-links{display:flex;gap:16px;flex-wrap:wrap}
@@ -294,6 +315,38 @@
     </div>
   </section>
 
+
+  <section id="share">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>分享</h2>
+        <p>身边被开屏广告烦的人，可能就差这一条链接。</p>
+      </div>
+      <div class="share">
+        <div class="share-box">
+          <p class="share-title">一键发出去</p>
+          <p style="margin:0;color:var(--sub);font-size:14px">手机上点「系统分享」可以选择微信、QQ、小红书、短信里的任意一个。</p>
+          <div class="share-actions">
+            <button class="pill" id="lx-share">系统分享</button>
+            <button class="pill" id="lx-copy">复制链接</button>
+            <a class="pill" id="lx-weibo" target="_blank" rel="noopener">微博</a>
+            <a class="pill" id="lx-qzone" target="_blank" rel="noopener">QQ 空间</a>
+            <a class="pill" id="lx-tg" target="_blank" rel="noopener">Telegram</a>
+            <a class="pill" id="lx-x" target="_blank" rel="noopener">X</a>
+          </div>
+          <div class="copybar" id="lx-text">开屏广告三秒，真的没必要看。灵犀跳跃：装上就跳，免 root、不联网。<br>https://zhaodebing.github.io/lingxi-jump/</div>
+          <div class="share-actions">
+            <button class="pill" id="lx-copy-text">复制这段话</button>
+          </div>
+        </div>
+        <div class="share-box qr-wrap">
+          <img src="qr.png" alt="扫码打开落地页" loading="lazy" />
+          <span>扫码 / 截图发给朋友</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="faq">
     <div class="wrap">
       <div class="sec-head"><h2>常见问题</h2></div>
@@ -346,5 +399,39 @@
   </div>
 </footer>
 
+
+<div id="lx-toast"></div>
+<script>
+(function(){
+  var URL_ = 'https://zhaodebing.github.io/lingxi-jump/';
+  var TEXT = '开屏广告三秒，真的没必要看。灵犀跳跃：装上就跳，免 root、不联网。' + URL_;
+  var toastEl = document.getElementById('lx-toast');
+  function toast(msg){
+    toastEl.textContent = msg; toastEl.classList.add('on');
+    clearTimeout(toastEl._t); toastEl._t = setTimeout(function(){ toastEl.classList.remove('on') }, 1600);
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch(e){ toast('复制失败，请长按选择'); }
+    document.body.removeChild(ta);
+  }
+  function copy(text){ (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function(){ toast('已复制') }, function(){ fallbackCopy(text) }); }
+  var btnShare = document.getElementById('lx-share');
+  if (!navigator.share) btnShare.style.display = 'none';
+  btnShare.onclick = function(){
+    navigator.share({ title: '灵犀跳跃 · 开屏广告跳过', text: TEXT, url: URL_ }).catch(function(){});
+  };
+  document.getElementById('lx-copy').onclick = function(){ copy(URL_) };
+  document.getElementById('lx-copy-text').onclick = function(){ copy(TEXT) };
+  var q = 'https://zhaodebing.github.io/lingxi-jump/';
+  var t = encodeURIComponent('灵犀跳跃 · 安卓开屏广告跳过，免 root 不联网');
+  document.getElementById('lx-weibo').href = 'https://service.weibo.com/share/share.php?url=' + encodeURIComponent(q) + '&title=' + t;
+  document.getElementById('lx-qzone').href = 'https://sns.qzone.qq.com/cgi-bin/qzshare/cgi_qzshare_onekey?url=' + encodeURIComponent(q) + '&title=' + t;
+  document.getElementById('lx-tg').href = 'https://t.me/share/url?url=' + encodeURIComponent(q) + '&text=' + t;
+  document.getElementById('lx-x').href = 'https://twitter.com/intent/tweet?url=' + encodeURIComponent(q) + '&text=' + t;
+})();
+</script>
 </body>
 </html>

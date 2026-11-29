@@ -10,6 +10,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/zhaodebing/lingxi-jump/releases/latest"><img src="https://img.shields.io/github/v/release/zhaodebing/lingxi-jump?style=flat-square&color=3ddc84" alt="release" /></a>
+  <a href="https://github.com/zhaodebing/lingxi-jump/releases"><img src="https://img.shields.io/github/downloads/zhaodebing/lingxi-jump/total?style=flat-square" alt="downloads" /></a>
+  <a href="https://github.com/zhaodebing/lingxi-jump/stargazers"><img src="https://img.shields.io/github/stars/zhaodebing/lingxi-jump?style=flat-square" alt="stars" /></a>
+  <a href="https://www.gnu.org/licenses/gpl-3.0.html"><img src="https://img.shields.io/badge/license-GPL--3.0--only-green?style=flat-square" alt="license" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/zhaodebing/lingxi-jump/releases/latest">下载</a> ·
   <a href="docs/index.html">落地页</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -148,3 +155,10 @@ apksigner sign --ks release.jks --ks-key-alias lingxi \
 - 本项目基于 [gkd-kit/gkd](https://github.com/gkd-kit/gkd) 修改，遵循 **GPL-3.0-only**。
 - 选择器引擎、订阅体系、无障碍读取层来自上游，在此致谢。
 - 仅供学习交流，**禁止用于商业或非法用途**。
+
+## 如果它帮你省了时间
+
+点个 ⭐ 能让更多人看到；转发给同样被开屏广告烦的人，比什么都管用。
+
+- 落地页（适合分享）：https://zhaodebing.github.io/lingxi-jump/
+- 一键发微博：https://service.weibo.com/share/share.php?url=https%3A%2F%2Fzhaodebing.github.io%2Flingxi-jump%2F&title=%E7%81%B5%E7%8A%80%E8%B7%B3%E8%B7%83%20%C2%B7%20%E5%AE%89%E5%8D%93%E5%BC%80%E5%B1%8F%E5%B9%BF%E5%91%8A%E8%B7%B3%E8%BF%87%EF%BC%8C%E5%85%8D%20root%20%E4%B8%8D%E8%81%94%E7%BD%91
