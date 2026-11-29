@@ -175,11 +175,7 @@ object DesktopProfileExport {
                 put("statusBar", statusInset / density)
                 put("navigationBar", navigationInset / density)
                 put("launcherAppId", launcherAppIdFlow.value)
-                put(
-                    "dark",
-                    SettingsRepository.settings.value.enableDarkTheme
-                        ?: (resources.configuration.uiMode and 0x30 == 0x20),
-                )
+                put("dark", false)
                 put(
                     "lightColors",
                     palette(

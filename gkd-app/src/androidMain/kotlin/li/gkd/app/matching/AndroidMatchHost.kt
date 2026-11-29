@@ -27,6 +27,7 @@ import li.gkd.app.matching.diagnostics.MatchNodeSource
 import li.gkd.app.matching.diagnostics.MatchNodeSummary
 import li.gkd.app.matching.diagnostics.MatchRejectedWindow
 import li.gkd.app.matching.diagnostics.MatchServiceEvent
+import li.gkd.app.matching.SkipDispatcher
 import li.gkd.app.matching.diagnostics.MatchStage
 import li.gkd.app.matching.diagnostics.MatchWindowEvent
 import li.gkd.app.matching.diagnostics.diagnosticText
@@ -68,7 +69,6 @@ import li.gkd.app.rule.*
 import li.gkd.app.rule.ResolvedRule
 import li.gkd.app.service.EventService
 import li.gkd.app.settings.SettingsRepository
-import li.gkd.app.snapshot.captureScreenshotOnEvent
 import li.gkd.app.subscription.refreshSubscriptionsOnLauncher
 import li.gkd.app.util.AndroidTarget
 import li.gkd.app.util.AndroidToastUtils
@@ -143,7 +143,16 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
                                 ActionPerformer.Swipe.action
                             },
                     )
-                    .perform(node, rule.parameters, coordinator.diagnostics.enabled)
+                    .perform(
+                        node,
+                        rule.parameters,
+                        coordinator.diagnostics.enabled,
+                        SkipDispatcher.SOURCE_RULE,
+                    )
+                    .also {
+                        // 点完之后树可能已经变了，这一轮的属性快照不能再信
+                        a11yContext.invalidateAttrCache()
+                    }
             }
         }
 
@@ -260,7 +269,6 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
         val now = monotonicTimeMillis()
         val primaryDisplay = !AndroidTarget.TIRAMISU || event.displayId == Display.DEFAULT_DISPLAY
         if (primaryDisplay) {
-            if (event.eventType == STATE_CHANGED) captureScreenshotOnEvent(event)
             if (event.packageName == launcherAppId) refreshSubscriptionsOnLauncher()
         }
         val accepted =
@@ -979,6 +987,8 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
         a11yContext.queryJob = currentCoroutineContext()[Job]
         a11yContext.queryRunId = work.id
         a11yContext.queryPage = page
+        // 一轮查询开始，上一轮的节点属性快照作废
+        a11yContext.invalidateAttrCache()
         try {
             queryRules(
                 work,
@@ -1019,39 +1029,39 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
                                 !AndroidForegroundState.foregroundPending &&
                                 coordinator.canCommit(work.id, rule)
                         }
-                    fun commit() {
+                    /**
+                     * 记账。`announce = false` 时只消费次数、不弹提示、不计数——
+                     * 用于"点了但复核发现没跳掉"的情况。
+                     *
+                     * 关键：无论复核结果如何，次数都必须消费掉。
+                     * 之前的写法是"没跳掉就不记账"，结果 actionMaximum 永远用不完，
+                     * 于是每 200ms 补一枪，日志里连出 8 条。
+                     */
+                    fun commit(announce: Boolean, forceConsume: Boolean = false) {
+                        // forceConsume：页面在点击之后可能已经变了，commitEligible 会变 false，
+                        // 但这一次机会必须记掉，否则下一个事件会再点一次（同一个界面点两下就是这么来的）。
+                        if (forceConsume) {
+                            AndroidForegroundState.withTopActivityLock {
+                                runCatching { rule.trigger() }
+                            }
+                        }
                         if (!commitEligible) return
                         AndroidForegroundState.withTopActivityLock {
-                            rule.trigger()
+                            if (!forceConsume) rule.trigger()
+                            if (!announce) return@withTopActivityLock
                             SettingsRepository.incrementActionCount()
                             if (result.action != ActionPerformer.None.action)
                                 AndroidToastUtils.showAction(rule, work.id)
                         }
                     }
-                    // 灵犀喂养：点完要复核。点空了就不弹提示、不计数，只留一条失败记录。
-                    if (li.gkd.app.matching.guard.KeywordGuard.isKeywordRule(rule) && result.result) {
-                        scope.launch {
-                            val verified =
-                                runCatching {
-                                        li.gkd.app.matching.guard.KeywordGuard.verifyAfterClick(
-                                            target,
-                                        ) { service.windowNodeInfo }
-                                    }
-                                    .getOrDefault(true)
-                            if (verified) commit()
-                            addActionLog(
-                                rule,
-                                topActivity,
-                                target,
-                                if (verified) result else result.copy(result = false),
-                            )
-                            li.gkd.app.matching.guard.KeywordGuard.noteResult(rule, verified)
-                        }
-                    } else {
-                        commit()
-                        addActionLog(rule, topActivity, target, result)
-                        li.gkd.app.matching.guard.KeywordGuard.noteResult(rule, result.result)
-                    }
+                    // 被另一条通道挡下的动作根本到不了这里：RuleQuery 只在 result.result 为 true
+                    // 时才回调 completed，所以它既不会消费 actionMaximum，也不会进日志。
+                    // 灵犀喂养：三楼跳跃那套——点了就记账，不做点击后复核。
+                    // 复核会把"跳掉了但页面还有同名文字"误判成失败，日志一片 ❌，没有意义。
+                    commit(announce = true)
+                    addActionLog(rule, topActivity, target, result)
+                    // 这个应用刚被规则处理过这件事，由 SkipDispatcher 在点击那一刻记下了，
+                    // 这里不再单独上报（两份状态迟早会对不上）。
                 },
             )
         } finally {

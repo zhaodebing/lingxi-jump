@@ -9,11 +9,14 @@ enum class RouteTransition {
     Editor,
 }
 
-fun RouteTransition.toMetadata(): Map<String, Any> =
-    when (this) {
-        RouteTransition.Standard -> emptyMap()
-        RouteTransition.Editor -> GkNavigationTransitions.editor
-    }
+/**
+ * 所有路由都带同一套过渡。
+ *
+ * 2026-11-29：原来 Standard 返回空 map（=硬切，所以"应用列表没有动画"），
+ * Editor 是另一套竖直滑入。现在统一成 GkNavigationTransitions.standard，
+ * 页面切换手感一致，也不再出现"有的有动画、有的没有"。
+ */
+fun RouteTransition.toMetadata(): Map<String, Any> = GkNavigationTransitions.standard
 
 @Serializable
 sealed interface AppRoute : NavKey {
@@ -31,19 +34,11 @@ data class AppConfigRoute(
 
 @Serializable data object BlockA11yAppListRoute : AppRoute
 
-@Serializable data object CrashReportRoute : AppRoute
-
 @Serializable
 data object EditBlockAppListRoute : AppRoute {
     override val transition
         get() = RouteTransition.Editor
 }
-
-@Serializable
-data class ImagePreviewRoute(
-    val title: String? = null,
-    val items: List<ImagePreviewItem> = emptyList(),
-) : AppRoute
 
 @Serializable data object PrivilegeServiceRoute : AppRoute
 
@@ -65,7 +60,9 @@ data object BlockA11ySetupRoute : AppRoute {
 
 @Serializable data object KeywordRoute : AppRoute
 
+
 @Serializable data object SupportRoute : AppRoute
+
 
 
 
@@ -91,11 +88,7 @@ data class ActionLogRoute(
 
 @Serializable data object DebugSettingsRoute : AppRoute
 
-@Serializable data object InterfaceSettingsRoute : AppRoute
-
 @Serializable data object KeepAliveRoute : AppRoute
-
-@Serializable data object TouchOptimizationRoute : AppRoute
 
 @Serializable data object MatchDebugRoute : AppRoute
 
@@ -104,16 +97,6 @@ data class ActionLogRoute(
 @Serializable data object QuickSettingsTilesRoute : AppRoute
 
 @Serializable data object WorkModeRoute : AppRoute
-
-@Serializable data object SnapshotPageRoute : AppRoute
-
-@Serializable
-data class SnapshotPreviewRoute(
-    val snapshotId: Long,
-    val snapshotIds: List<Long>,
-) : AppRoute
-
-@Serializable data object SnapshotSettingsRoute : AppRoute
 
 @Serializable
 data class CategoryEditorRoute(val subsId: Long, val categoryKey: Int? = null) : AppRoute {
@@ -161,9 +144,3 @@ data class UpsertRuleGroupRoute(
         get() = RouteTransition.Editor
 }
 
-@Serializable
-data class ImagePreviewItem(
-    val uri: String,
-    val title: String? = null,
-    val titles: List<String> = emptyList(),
-)

@@ -67,7 +67,7 @@ fun <T : Any> GkLogTimeline(
         for (index in 0 until items.itemCount) {
             val preview = items.peek(index)
             if (preview != null) {
-                val date = time(preview).format("yyyy-MM-dd")
+                val date = dateTextOf(itemKey(index)) { time(preview) }
                 val id = appId(preview)
                 val dateChanged = date != previousDate
                 if (dateChanged) {
@@ -126,7 +126,7 @@ fun <T : Any> GkLogTimeline(
 
 @Composable
 fun GkLogTimeText(time: Long) {
-    val formatted = time.format("HH:mm:ss.SSS")
+    val formatted = remember(time) { time.format("HH:mm:ss.SSS") }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         text =
@@ -155,6 +155,15 @@ fun Modifier.gkLogTimelineRail(color: Color): Modifier = drawBehind {
         strokeWidth = 1.dp.toPx(),
     )
 }
+
+/** 这个 for 循环在每次重组时都会跑，日期串按记录 id 缓存，别按帧重复格式化 */
+private val dateTextCache =
+    object : LinkedHashMap<Any, String>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Any, String>?) = size > 512
+    }
+
+private fun dateTextOf(id: Any, time: () -> Long): String =
+    synchronized(dateTextCache) { dateTextCache.getOrPut(id) { time().format("yyyy-MM-dd") } }
 
 private data class GkLogAppContext(
     val dateKey: String,

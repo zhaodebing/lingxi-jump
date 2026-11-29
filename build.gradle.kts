@@ -25,9 +25,9 @@ plugins {
     alias(libs.plugins.littlerobots.version)
 }
 
-extra["gkdVersionName"] = "2.1.4" 
+extra["gkdVersionName"] = "3.10.0" 
 
-extra["gkdVersionCode"] = 170
+extra["gkdVersionCode"] = 265
 
 object Cfg {
     val compileSdk
@@ -50,19 +50,26 @@ object Cfg {
         get() = JvmTarget.fromTarget(targetVersion.majorVersion)
 
     // 统一应用于所有子项目；未依赖对应库的模块允许出现 unresolved opt-in marker 警告。
-    val kotlinCompilerArgs =
+    // 只包含任何模块都能解析的标记。Compose / 协程 / 序列化的 opt-in 见 fullKotlinCompilerArgs。
+    val baseKotlinCompilerArgs =
         listOf(
             "-opt-in=kotlin.contracts.ExperimentalContracts",
-            "-opt-in=kotlinx.coroutines.FlowPreview",
-            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
-            "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
-            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
-            "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
-            "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi",
-            "-XXLanguage:+ExplicitBackingFields",
             "-Xexpect-actual-classes",
         )
+
+    // 给真正依赖 Compose、协程、序列化的模块用。对没有这些依赖的模块应用会产生
+    // "opt-in requirement marker is unresolved" 警告（gkd-selector / gkd-db 就是这样）。
+    val fullKotlinCompilerArgs =
+        baseKotlinCompilerArgs +
+            listOf(
+                "-opt-in=kotlinx.coroutines.FlowPreview",
+                "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+                "-opt-in=kotlinx.serialization.ExperimentalSerializationApi",
+                "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+                "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+                "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
+                "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi",
+            )
 }
 
 val androidKmpLibraryPluginId = libs.plugins.android.kotlin.multiplatform.library.get().pluginId
@@ -87,9 +94,12 @@ subprojects {
             )
         }
     }
+    val needsFullOptIn = name == "gkd-app" || name == "gkd-android"
     tasks.withType<KotlinCompilationTask<*>>().configureEach {
         compilerOptions {
-            freeCompilerArgs.addAll(Cfg.kotlinCompilerArgs)
+            freeCompilerArgs.addAll(
+                if (needsFullOptIn) Cfg.fullKotlinCompilerArgs else Cfg.baseKotlinCompilerArgs,
+            )
         }
     }
     tasks.withType<KotlinJvmCompile>().configureEach {

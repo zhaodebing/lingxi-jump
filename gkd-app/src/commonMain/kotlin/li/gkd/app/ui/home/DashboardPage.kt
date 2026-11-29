@@ -81,7 +81,6 @@ fun dashboardPage(vm: HomeViewModel): ScaffoldExt {
     val platform = dashboardPlatformState()
     val actionCount by SettingsRepository.actionCount.collectAsStateWithLifecycle()
     val rules by ruleGroupState.collectAsStateWithLifecycle()
-    val keywords by SettingsRepository.keywordSettings.collectAsStateWithLifecycle()
     // 触发记录的真实条数（删了会变）
     val recordTotal by li.gkd.app.record.RuntimeRecordRepository.actionCountFlow.collectAsState(0)
 

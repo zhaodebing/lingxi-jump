@@ -6,6 +6,7 @@ import li.gkd.app.inspection.InspectionException
 import li.gkd.app.inspection.InspectionFailure
 import li.gkd.app.matching.AndroidAutomationSessions
 import li.gkd.app.matching.MatchingRuntime
+import li.gkd.app.matching.SkipDispatcher
 import li.gkd.app.matching.diagnostics.MatchStage
 import li.gkd.app.matching.query.A11yQueryContext
 import li.gkd.app.matching.query.selectorTypeModel
@@ -66,6 +67,7 @@ suspend fun executeManualAction(gkdAction: GkdAction): ActionResult {
                             targetNode,
                             gkdAction,
                             MatchingRuntime.coordinator.diagnostics.enabled,
+                            SkipDispatcher.SOURCE_MANUAL,
                         )
                 }
             trace(MatchStage.Action, result.outcomeReason, action = result)

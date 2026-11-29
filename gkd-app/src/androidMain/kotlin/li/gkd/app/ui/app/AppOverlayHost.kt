@@ -35,7 +35,6 @@ fun AppOverlayHost() {
         // Dialog
         PlatformWarnings()
         mainVm.dialogRequests.Render()
-        mainVm.githubUpload.Render(onCopy = ::copyText)
         mainVm.updateStatus?.UpgradeDialog()
         mainVm.subsLinkDialog.Render()
         mainVm.ruleGroupState.Render(

@@ -3,7 +3,9 @@ package li.gkd.app.ui.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import li.gkd.app.app.AppInfoRepository
 import li.gkd.app.record.TriggerStats
@@ -18,7 +20,7 @@ val scopeAppSource by lazy {
         Db.ruleTriggerStatsDao.observe(),
     ) { apps, order, visits, records ->
         AppListSources.build(apps, order, visits).copy(triggerStats = TriggerStats(records))
-    }
+    }.debounce(300)
 }
 
 @Composable

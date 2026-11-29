@@ -5,7 +5,6 @@ import li.gkd.app.appScope
 import li.gkd.app.external.ExternalCalls
 import li.gkd.app.notif.NotificationCatalog
 import li.gkd.app.resources.*
-import li.gkd.app.snapshot.SnapshotCaptureHost
 import li.gkd.app.ui.share.launchUi
 import li.gkd.app.util.ThreadUtils
 import li.gkd.app.util.ToastUtils
@@ -30,7 +29,6 @@ class ExposeService : LifecycleHookService() {
         val method = intent?.getStringExtra("method")
         val data = intent?.getStringExtra("data")
         when (method) {
-            ACTION_CAPTURE_SNAPSHOT -> SnapshotCaptureHost.capture()
             else -> {
                 ToastUtils.show(
                     Res.string.external_call_unknown.getSync(method, data),

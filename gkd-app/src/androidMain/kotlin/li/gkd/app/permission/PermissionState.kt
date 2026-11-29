@@ -1,7 +1,6 @@
 package li.gkd.app.permission
 
 import android.app.AppOpsManager
-import android.app.AppOpsManagerHidden
 import android.os.Process
 import android.provider.Settings
 import com.hjq.permissions.XXPermissions
@@ -139,7 +138,7 @@ object PermissionStates {
             nameResource = Res.string.permission_special_foreground_service,
             check = {
                 if (AndroidTarget.UPSIDE_DOWN_CAKE) {
-                    checkAllowedOp(AppOpsManagerHidden.OPSTR_FOREGROUND_SERVICE_SPECIAL_USE)
+                    checkAllowedOp(AppOpsCompat.OPSTR_FOREGROUND_SERVICE_SPECIAL_USE)
                 } else {
                     true
                 }
@@ -157,7 +156,7 @@ object PermissionStates {
 
     // https://github.com/orgs/gkd-kit/discussions/1234
     private fun checkAccessA11y(): Boolean {
-        return !AndroidTarget.Q || checkAllowedOp(AppOpsManagerHidden.OPSTR_ACCESS_ACCESSIBILITY)
+        return !AndroidTarget.Q || checkAllowedOp(AppOpsCompat.OPSTR_ACCESS_ACCESSIBILITY)
     }
 
     private var canRestrictsRead = true
@@ -170,7 +169,7 @@ object PermissionStates {
         ) {
             try {
                 // https://cs.android.com/android/platform/superproject/+/android-14.0.0_r55:frameworks/base/services/core/java/com/android/server/appop/AppOpsService.java;l=4237
-                checkAllowedOp(AppOpsManagerHidden.OPSTR_ACCESS_RESTRICTED_SETTINGS)
+                checkAllowedOp(AppOpsCompat.OPSTR_ACCESS_RESTRICTED_SETTINGS)
             } catch (_: SecurityException) {
                 // https://cs.android.com/android/platform/superproject/+/android-14.0.0_r54:frameworks/base/services/core/java/com/android/server/appop/AppOpsService.java;l=4227
                 canRestrictsRead = false

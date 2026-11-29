@@ -64,8 +64,6 @@ import li.gkd.app.ui.component.removeRuleCategoryPrefix
 import li.gkd.app.ui.icon.ResetSettings
 import li.gkd.app.ui.icon.RuleList
 import li.gkd.app.ui.navigation.AppNavigator
-import li.gkd.app.ui.navigation.ImagePreviewItem
-import li.gkd.app.ui.navigation.ImagePreviewRoute
 import li.gkd.app.ui.navigation.SubsAppGroupListRoute
 import li.gkd.app.ui.navigation.SubsCategoryGroupRoute
 import li.gkd.app.ui.navigation.SubsGlobalGroupListRoute
@@ -237,21 +235,6 @@ fun GkRuleGroupDialog(
                             showSource = true
                         },
                     )
-                    if (group.allExampleUrls.isNotEmpty()) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.rule_view_examples)) },
-                            onClick = {
-                                menu = false
-                                onDismissRequest()
-                                navigator.navigate(
-                                    ImagePreviewRoute(
-                                        title = group.name,
-                                        items = buildRuleGroupPreviewItems(group),
-                                    ),
-                                )
-                            },
-                        )
-                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.subscription_settings)) },
                         onClick = {
@@ -425,39 +408,6 @@ private fun RuleSourceDialog(
 }
 
 // 规则组示例图需要保留“图片属于哪个子规则”的上下文，预览页才能显示更具体的标题。
-private fun buildRuleGroupPreviewItems(
-    group: RawSubscription.RawGroupProps,
-): List<ImagePreviewItem> {
-    val uriTitlesMap = linkedMapOf<String, LinkedHashSet<String>>()
-
-    fun addPreviewItem(uri: String, title: String?) {
-        val titles = uriTitlesMap.getOrPut(uri) { linkedSetOf() }
-        title?.takeIf { it.isNotBlank() }?.let(titles::add)
-    }
-
-    group.exampleUrls.orEmpty().forEach { uri ->
-        addPreviewItem(
-            uri = uri,
-            title = group.name,
-        )
-    }
-    group.rules.forEach { rule ->
-        val ruleTitle = buildRulePreviewTitle(rule)
-        rule.exampleUrls.orEmpty().forEach { uri ->
-            addPreviewItem(
-                uri = uri,
-                title = ruleTitle,
-            )
-        }
-    }
-
-    return uriTitlesMap.map { (uri, titles) ->
-        ImagePreviewItem(
-            uri = uri,
-            titles = titles.toList(),
-        )
-    }
-}
 
 private fun buildRulePreviewTitle(rule: RawSubscription.RawRuleProps): String? {
     return when {

@@ -37,6 +37,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.unit.sp
@@ -68,6 +69,7 @@ import li.gkd.app.app.AppInfoRepository
 import li.gkd.app.error.messageResource
 import li.gkd.app.model.showActivityId
 import li.gkd.app.resources.*
+import li.gkd.app.settings.SettingsRepository
 import li.gkd.app.rule.RuleSetting
 import li.gkd.app.state.Loadable
 import li.gkd.app.subscription.RawSubscription
@@ -99,7 +101,6 @@ import li.gkd.app.ui.component.gkLogTimelineRail
 import li.gkd.app.ui.component.gkTopAppBarScroll
 import li.gkd.app.ui.component.rememberListScrollState
 import li.gkd.app.ui.component.rememberRuleControlEnvironment
-import li.gkd.app.ui.home.appLabel
 import li.gkd.app.ui.icon.GkSearchCloseIconButton
 import li.gkd.app.ui.image.GkAppIcon
 import li.gkd.app.ui.navigation.ActionLogRoute
@@ -130,6 +131,9 @@ fun ActionLogPage(
     val dialogState by vm.dialogStateFlow.collectAsStateWithLifecycle()
     val scope = vm.scope
     val list = vm.pagingDataFlow.collectAsLazyPagingItems()
+    // 应用目录只收一次，供每一行查名字用（原来是每行各开一个收集器）
+    val appCatalog by AppInfoRepository.state.collectAsStateWithLifecycle()
+    val appNameOf = { id: String -> appCatalog.snapshot?.apps?.get(id)?.name ?: id }
     val pageScrollState = rememberListScrollState()
     val scrollBehavior = pageScrollState.scrollBehavior
     val listState = pageScrollState.listState
@@ -267,7 +271,9 @@ fun ActionLogPage(
                     }
                 }
                 GkLogTimeline(
-                    appLabel = { appLabel(it) },
+                    // 应用名从已收集的 catalog 里取。原来的 appLabel(id) 每调用一次
+                    // 就新开一个 AppInfoRepository 收集器，一行一个 —— 记录越多越卡。
+                    appLabel = { id -> appNameOf(id) },
                     appIcon = { GkAppIcon(it, 24.dp) },
                     appName = { id, modifier ->
                         GkAppNameText(
@@ -737,17 +743,21 @@ private fun ActionLogEntry(
             GkGroupNameText(
                 isGlobal = actionLog.groupType == RuleGroupType.Global,
                 text =
-                    if (actionLog.subsId == li.gkd.app.keyword.KeywordRules.SUBS_ID)
-                        li.gkd.app.keyword.KeywordRules.GROUP_NAME
-                    else group?.name
-                        ?: if (item.subscriptionResolved) stringResource(Res.string.rule_missing)
-                        else
-                            stringResource(
-                                Res.string.rule_group_key_description,
-                                actionLog.groupKey.toString(),
-                            ),
+                    if (actionLog.subsId == li.gkd.app.keyword.KeywordSubscription.ID) {
+                        "灵犀喂养"
+                    } else {
+                        group?.name
+                            ?: if (item.subscriptionResolved) stringResource(Res.string.rule_missing)
+                            else
+                                stringResource(
+                                    Res.string.rule_group_key_description,
+                                    actionLog.groupKey.toString(),
+                                )
+                    },
                 color =
                     when {
+                        actionLog.subsId == li.gkd.app.keyword.KeywordSubscription.ID ->
+                            Color.Unspecified
                         group != null -> Color.Unspecified
                         item.subscriptionResolved -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -783,8 +793,11 @@ private fun ActionLogDialog(
     val actionLog = state.actionLog
 
     val environment = rememberRuleControlEnvironment()
+    val isKeyword = actionLog.subsId == li.gkd.app.keyword.KeywordSubscription.ID
     GkRuleSettingsSheet(
-        title = state.group?.name ?: stringResource(Res.string.rule_actions),
+        title =
+            if (isKeyword) li.gkd.app.keyword.KeywordSubscription.NAME
+            else state.group?.name ?: stringResource(Res.string.rule_actions),
         subtitle =
             if (showAppContext) environment.apps[actionLog.appId]?.name ?: actionLog.appId
             else null,
@@ -800,14 +813,48 @@ private fun ActionLogDialog(
         } else if (state.loadState is Loadable.Loading) {
             GkLoadingState()
         } else if (state.subscription == null || state.group == null) {
-            Text(
-                stringResource(
-                    if (state.subscription == null) Res.string.subscription_missing
-                    else Res.string.rule_missing,
-                ),
-                Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error,
-            )
+            if (isKeyword) {
+                // 灵犀喂养是内置引擎，不在订阅库里 —— 这里直接给一个本应用的开关，
+                // 不用再跳去「应用详情页」才能关掉它。
+                val store by SettingsRepository.settings.collectAsStateWithLifecycle()
+                val enabled = store.keywordAppMode[actionLog.appId] != "off"
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("这个应用参与灵犀喂养", fontSize = 14.sp)
+                            Text(
+                                if (enabled) "关掉后不再自动跳过该应用的开屏" else "已关闭，不会自动跳过",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { on ->
+                                SettingsRepository.updateSettings {
+                                    val map = it.keywordAppMode.toMutableMap()
+                                    if (on) map.remove(actionLog.appId)
+                                    else map[actionLog.appId] = "off"
+                                    it.copy(keywordAppMode = map)
+                                }
+                            },
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(
+                        if (state.subscription == null) Res.string.subscription_missing
+                        else Res.string.rule_missing,
+                    ),
+                    Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
         if (state.subscription != null && state.group != null && configs != null) {
             val control =

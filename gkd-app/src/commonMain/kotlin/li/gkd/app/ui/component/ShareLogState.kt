@@ -14,15 +14,12 @@ import li.gkd.app.ui.platform.UiHost
 import li.gkd.app.ui.share.launchUi
 import li.gkd.app.ui.share.saveArchive
 import li.gkd.app.ui.share.shareArchive
-import li.gkd.app.ui.upload.GithubUploadItem
-import li.gkd.app.ui.upload.GithubUploadState
 import li.gkd.app.util.ToastUtils
 import li.gkd.db.MatchDiagnosticRecord
 import org.jetbrains.compose.resources.getString
 
 class ShareLogState(
     private val scope: CoroutineScope,
-    private val githubUpload: GithubUploadState,
 ) {
     private val diagnostics = MutableStateFlow<List<MatchDiagnosticRecord>?>(null)
 
@@ -32,17 +29,6 @@ class ShareLogState(
 
     private fun dismiss() {
         diagnostics.value = null
-    }
-
-    private suspend fun upload(diagnostics: List<MatchDiagnosticRecord>) {
-        val item =
-            GithubUploadItem(
-                label = getString(Res.string.logs_title),
-                getFile = { createLogArchive(diagnostics) },
-                showHref = { AppLinks.log(it.id) },
-                releaseFile = { StorageMaintenance.deleteSharedFile(appStorage(), it) },
-            )
-        if (!githubUpload.startTask(item)) ToastUtils.show(getString(Res.string.upload_busy))
     }
 
     @Composable
@@ -62,10 +48,6 @@ class ShareLogState(
                 onSave = {
                     dismiss()
                     scope.launchUi { host.saveArchive { createLogArchive(targets) } }
-                },
-                onUpload = {
-                    dismiss()
-                    scope.launchUi { upload(targets) }
                 },
             )
         }

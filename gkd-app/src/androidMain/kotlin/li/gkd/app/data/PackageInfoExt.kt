@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import li.gkd.app.app
 import li.gkd.app.model.AppInfo
 import li.gkd.app.priv.currentUserId
-import li.gkd.app.priv.toHidden
+import li.gkd.app.priv.safeOverlayTarget
 import li.gkd.app.util.AndroidTarget
 
 private val PackageInfo.compatVersionCode: Int
@@ -53,6 +53,6 @@ fun PackageInfo.toAppInfo(
         mtime = lastUpdateTime,
         isSystem = isSystem,
         name = applicationInfo?.run { loadLabel(app.packageManager).toString() } ?: packageName,
-        hidden = hidden ?: (isSystem && (toHidden.overlayTarget != null || !checkHasActivity())),
+        hidden = hidden ?: (isSystem && (safeOverlayTarget != null || !checkHasActivity())),
     )
 }

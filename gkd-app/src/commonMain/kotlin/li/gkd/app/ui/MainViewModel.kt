@@ -13,7 +13,6 @@ import li.gkd.app.ui.component.DialogRequests
 import li.gkd.app.ui.component.ShareLogState
 import li.gkd.app.ui.component.TextDialogState
 import li.gkd.app.ui.navigation.AppNavigator
-import li.gkd.app.ui.navigation.CrashReportRoute
 import li.gkd.app.ui.share.DeletionTarget
 import li.gkd.app.ui.share.confirmDelete as confirmRuleDeletion
 import li.gkd.app.ui.share.launchUi
@@ -23,7 +22,6 @@ import li.gkd.app.ui.subscription.RuleGroupState
 import li.gkd.app.ui.subscription.SubsLinkDialogState
 import li.gkd.app.ui.subscription.SubsSheetState
 import li.gkd.app.ui.update.UpdateStatus
-import li.gkd.app.ui.upload.GithubUploadState
 
 class MainViewModel(val permissions: PermissionRequester) : BaseViewModel() {
     companion object {
@@ -72,16 +70,9 @@ class MainViewModel(val permissions: PermissionRequester) : BaseViewModel() {
 
     val updateStatus = if (META.updateEnabled) UpdateStatus(scope) else null
 
-    val githubUpload =
-        GithubUploadState(
-            scope = scope,
-            navigator = navigator,
-        )
-
     val shareLog =
         ShareLogState(
             scope = scope,
-            githubUpload = githubUpload,
         )
 
     val textDialog = TextDialogState()
@@ -126,8 +117,8 @@ class MainViewModel(val permissions: PermissionRequester) : BaseViewModel() {
     private var pendingCrashes = emptyList<CrashData>()
 
     fun showCrashReports(records: List<CrashData>) {
+        // 崩溃上报页已移除：只记录，不再弹页面
         pendingCrashes = records
-        if (records.isNotEmpty()) navigator.navigate(CrashReportRoute)
     }
 
     fun takeCrashDataList(): List<CrashData> = pendingCrashes.also { pendingCrashes = emptyList() }

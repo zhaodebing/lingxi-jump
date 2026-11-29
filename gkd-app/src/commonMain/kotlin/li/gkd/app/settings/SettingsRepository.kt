@@ -19,7 +19,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import li.gkd.app.app.applicationScope
-import li.gkd.app.keyword.KeywordSettings
 import li.gkd.app.logging.LogUtils
 import li.gkd.app.matching.MatchInvalidationReason
 import li.gkd.app.matching.MatchingRuntime
@@ -56,7 +55,13 @@ private class PersistedValue<T>(
 
     private val mutableState =
         MutableStateFlow(
-            storage.readValue(filename, decode),
+            // 加固：配置文件损坏（手改、写一半断电、跨版本字段冲突）时不能直接崩在启动路径上，
+            // 解码失败就退回默认值，并记一条日志。
+            runCatching { storage.readValue(filename, decode) }
+                .getOrElse { error ->
+                    LogUtils.e("Settings read failed: $filename", error)
+                    decode(null)
+                },
         )
     val state: StateFlow<T>
         field = mutableState
@@ -175,32 +180,6 @@ object SettingsRepository {
         val port = value.toIntOrNull()?.takeIf { it in 1000..65535 } ?: return false
         if (settings.value.httpServerPort != port) updateSettings { it.copy(httpServerPort = port) }
         return true
-    }
-
-    fun saveCaptureScreenshotConfig(appId: String, eventSelector: String): ScreenshotConfigResult {
-        val current = settings.value
-        if (
-            appId == current.screenshotTargetAppId &&
-                eventSelector == current.screenshotEventSelector
-        ) {
-            return ScreenshotConfigResult.Unchanged
-        }
-        if (appId.isNotEmpty() && !appId.isValidAppId()) {
-            return ScreenshotConfigResult.InvalidApp
-        }
-        if (
-            eventSelector.isNotEmpty() &&
-                Selector.compile(eventSelector) is SelectorCompileResult.Failure
-        ) {
-            return ScreenshotConfigResult.InvalidSelector
-        }
-        updateSettings {
-            it.copy(
-                screenshotTargetAppId = appId,
-                screenshotEventSelector = eventSelector,
-            )
-        }
-        return ScreenshotConfigResult.Saved
     }
 
     suspend fun saveActionToast(enabled: Boolean, useSystemToast: Boolean, text: String): Boolean {
@@ -360,25 +339,42 @@ object SettingsRepository {
         it + (key to listOf(x, y))
     }
 
-    /** 关键词跳过：默认关闭，用户不填关键词就不存在这条通道 */
-    private val keywordSettingsValue by lazy {
+    /**
+     * 关键词跳过：用户自己填词。
+     *
+     * 这一版把「关键词」从规则引擎里彻底拆出来了 —— 它不再编译成 GKD 规则组，
+     * 而是由 KeywordSkipEngine 直接吃无障碍事件自己判、自己点。
+     * 所以这里只需要两样东西：词表 + 总开关。
+     */
+    private val keywordTextValue by lazy {
         PersistedValue(
-            filename = "keyword_skip.json",
+            filename = "keyword_text.txt",
             storage = storage,
-            decode = { text ->
-                text?.let { runCatching { json.decodeFromString<KeywordSettings>(it) }.getOrNull() }
-                    ?: KeywordSettings()
-            },
-            encode = { json.encodeToString(it) },
+            decode = { it ?: "" },
+            encode = { it },
             scope = scope,
         )
     }
 
-    val keywordSettings: StateFlow<KeywordSettings>
-        get() = keywordSettingsValue.state
+    private val keywordEnabledValue by lazy {
+        PersistedValue(
+            filename = "keyword_enabled.txt",
+            storage = storage,
+            decode = { it == "1" },
+            encode = { if (it) "1" else "0" },
+            scope = scope,
+        )
+    }
 
-    fun updateKeywordSettings(transform: (KeywordSettings) -> KeywordSettings) =
-        keywordSettingsValue.update(transform)
+    val keywordText: StateFlow<String>
+        get() = keywordTextValue.state
+
+    val keywordEnabled: StateFlow<Boolean>
+        get() = keywordEnabledValue.state
+
+    fun updateKeywordText(value: String) = keywordTextValue.update { value }
+
+    fun updateKeywordEnabled(value: Boolean) = keywordEnabledValue.update { value }
 
     val actualBlockA11yAppList: Set<String>
         get() =
@@ -429,9 +425,6 @@ object SettingsRepository {
         val previous = settings.value
         settingsValue.update(transform)
         val current = settings.value
-        if (previous.languageTag != current.languageTag) {
-            applyAppLanguage(current.languageTag)
-        }
         if (
             (previous.enableMatch && !current.enableMatch) ||
                 (previous.enableAutomator && !current.enableAutomator)
@@ -512,7 +505,7 @@ object SettingsRepository {
                 restores.forEach { it.awaitPersistence() }
                 val result = block()
                 restores.forEach { it.finish(true) }
-                applyAppLanguage(settings.value.languageTag)
+                applyAppLanguage(null)
                 result
             } catch (error: Throwable) {
                 withContext(NonCancellable) {

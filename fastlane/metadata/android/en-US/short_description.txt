@@ -1,1 +1,0 @@
-Skip splash ads only. No root, no network, no data collection. Open source.

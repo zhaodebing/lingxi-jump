@@ -2,11 +2,9 @@ package li.gkd.app.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavEntry
-import li.gkd.app.ui.ImagePreviewPage
 import li.gkd.app.ui.MainViewModel
 import li.gkd.app.ui.PrivilegeServicePage
 import li.gkd.app.ui.WebViewPage
-import li.gkd.app.ui.crash.CrashReportPage
 import li.gkd.app.ui.home.BlockA11ySetupPage
 import li.gkd.app.ui.home.HomePage
 import li.gkd.app.ui.home.KeywordPage
@@ -14,11 +12,9 @@ import li.gkd.app.ui.home.NotificationTextPage
 import li.gkd.app.ui.settings.AboutPage
 import li.gkd.app.ui.settings.AppWhitelistPage
 import li.gkd.app.ui.settings.SupportPage
-import li.gkd.app.ui.settings.InterfaceSettingsPage
 import li.gkd.app.ui.settings.KeepAlivePage
 import li.gkd.app.ui.settings.ServiceScopeAppListPage
 import li.gkd.app.ui.settings.ServiceScopeKind
-import li.gkd.app.ui.settings.TouchOptimizationPage
 import li.gkd.app.ui.settings.WorkModePage
 import li.gkd.app.ui.subscription.ActionLogPage
 import li.gkd.app.ui.subscription.AppConfigPage
@@ -56,7 +52,6 @@ fun GkAppNavigation() {
                 is UpsertRuleGroupRoute -> UpsertRuleGroupPage(route)
                 is CategoryEditorRoute -> CategoryEditorPage(route)
                 is WebViewRoute -> WebViewPage(route)
-                is ImagePreviewRoute -> ImagePreviewPage(route)
 
                 BlockA11yAppListRoute -> ServiceScopeAppListPage(ServiceScopeKind.Disabled)
                 CompanionScopeAppListRoute -> ServiceScopeAppListPage(ServiceScopeKind.Companion)
@@ -68,11 +63,8 @@ fun GkAppNavigation() {
                 AboutRoute -> AboutPage()
                 SupportRoute -> SupportPage()
                 BlockA11ySetupRoute -> BlockA11ySetupPage()
-                InterfaceSettingsRoute -> InterfaceSettingsPage()
                 KeepAliveRoute -> KeepAlivePage()
-                TouchOptimizationRoute -> TouchOptimizationPage()
                 PrivilegeServiceRoute -> PrivilegeServicePage()
-                CrashReportRoute -> CrashReportPage()
                 // 灵犀跳跃：工具类页面（动作提示/备份/高级/调试/快照/外部调用/磁贴）已移除
                 else -> Unit
             }

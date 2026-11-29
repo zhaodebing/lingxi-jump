@@ -32,7 +32,6 @@ import li.gkd.app.ui.navigation.BlockA11yAppListRoute
 import li.gkd.app.ui.navigation.BlockA11ySetupRoute
 import li.gkd.app.ui.navigation.CategoryEditorRoute
 import li.gkd.app.ui.navigation.CompanionScopeAppListRoute
-import li.gkd.app.ui.navigation.CrashReportRoute
 import li.gkd.app.ui.navigation.DebugSettingsRoute
 import li.gkd.app.ui.navigation.EditBlockAppListRoute
 import li.gkd.app.ui.navigation.ExternalCallsRoute
@@ -54,7 +53,6 @@ import li.gkd.app.ui.navigation.SubsCategoryGroupRoute
 import li.gkd.app.ui.navigation.SubsCategoryRoute
 import li.gkd.app.ui.navigation.SubsGlobalGroupExcludeRoute
 import li.gkd.app.ui.navigation.SubsGlobalGroupListRoute
-import li.gkd.app.ui.navigation.TouchOptimizationRoute
 import li.gkd.app.ui.navigation.UpsertRuleGroupRoute
 import li.gkd.app.ui.navigation.WebViewRoute
 import li.gkd.app.ui.navigation.WorkModeRoute
@@ -278,9 +276,7 @@ private val desktopRoutes by lazy {
         "advanced" to AdvancedPageRoute,
         "debug-settings" to DebugSettingsRoute,
         "keep-alive" to KeepAliveRoute,
-        "touch-optimization" to TouchOptimizationRoute,
         "matching-debug" to MatchDebugRoute,
-        "crash-reports" to CrashReportRoute,
         "activity-log" to ActivityLogRoute,
         "event-log" to A11yEventLogRoute,
         "rule-editor" to UpsertRuleGroupRoute(SubscriptionIds.LOCAL),

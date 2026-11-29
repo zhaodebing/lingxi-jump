@@ -27,6 +27,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import li.gkd.app.util.ToastUtils
 import li.gkd.app.resources.Res
 import li.gkd.app.resources.reward_alipay
 import li.gkd.app.resources.reward_wechat
@@ -68,14 +69,18 @@ fun SupportPage() {
         LxGroup("公众号") {
             LxRow(title = "趣味暖心", value = "微信搜索关注")
             LxDivider()
+            // 跨平台的 ClipEntry 在 Android 侧需要 ClipData，迁移面较大；
+            // 这里显式抑制这条弃用告警，等 compose 提供跨平台构造后再换。
+            @Suppress("DEPRECATION")
             val clipboard = LocalClipboardManager.current
             LxRow(
-                title = "复制公众号名",
+                title = "复制公众号 ID",
                 value = "点这里",
                 accent = true,
                 chevron = true,
             ) {
-                clipboard.setText(AnnotatedString("趣味暖心"))
+                clipboard.setText(AnnotatedString(WECHAT_MP_ID))
+                ToastUtils.show("已复制公众号 ID")
             }
             LxDivider()
             Text(
@@ -149,3 +154,6 @@ fun SupportPage() {
 private fun LxDivider() {
     li.gkd.app.ui.home.LxDivider()
 }
+
+/** 公众号（微信号）。改这里即可，界面上只出现这一个常量。 */
+const val WECHAT_MP_ID = "趣味暖心"

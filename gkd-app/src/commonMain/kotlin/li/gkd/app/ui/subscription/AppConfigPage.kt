@@ -32,6 +32,7 @@ import li.gkd.app.state.Loadable
 import li.gkd.app.ui.MainViewModel
 import li.gkd.app.ui.component.GkAnimatedFloatingActionButton
 import li.gkd.app.ui.component.GkAppNameText
+import li.gkd.app.ui.subscription.AppChannelCard
 import li.gkd.app.ui.component.GkAppRuleRestrictionCard
 import li.gkd.app.ui.component.GkBatchActionMenuItem
 import li.gkd.app.ui.component.GkCollapsingRuleList
@@ -447,6 +448,7 @@ fun AppConfigPage(
                         }
                     },
                 )
+                AppChannelCard(appId = appId)
             },
             tabs = {
                 GkRuleCategoryTabs(

@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.stateIn
 import li.gkd.app.app.AppInfoRepository
 import li.gkd.app.app.applicationScope
 import li.gkd.app.app.launcherAppIdFlow
-import li.gkd.app.keyword.KeywordRules
-import li.gkd.app.keyword.KeywordSettings
 import li.gkd.app.settings.SettingsRepository
 import li.gkd.app.model.AppInfo
 import li.gkd.app.state.Loadable
@@ -42,9 +40,8 @@ object RuleGroupSources {
         subscriptions: Flow<Loadable<SubscriptionSnapshot>>,
         environment: Flow<RuleAppEnvironment>,
         configs: Flow<SubscriptionConfigSnapshot>,
-        keywords: Flow<KeywordSettings> = kotlinx.coroutines.flow.flowOf(KeywordSettings()),
     ): Flow<Loadable<RuleGroupSnapshot>> =
-        combine(subscriptions, environment, configs, keywords) { loaded, input, config, keyword ->
+        combine(subscriptions, environment, configs) { loaded, input, config ->
                 when (loaded) {
                     Loadable.Loading -> Loadable.Loading
                     is Loadable.Failure -> Loadable.Failure(loaded.cause)
@@ -52,9 +49,7 @@ object RuleGroupSources {
                         Loadable.Ready(
                             RuleGroupSnapshot(
                                 RuleGroupSummaryBuilder.build(
-                                    usedSubscriptions(config.subsItems, loaded.value.subscriptions) +
-                                        // 关键词通道：编译成一条 GKD 全局规则组，走引擎原生匹配
-                                        KeywordRules.entry(keyword),
+                                    usedSubscriptions(config.subsItems, loaded.value.subscriptions),
                                     input.apps,
                                     config.appConfigs,
                                     config.appGroupConfigs + config.globalGroupConfigs,
@@ -77,7 +72,6 @@ val ruleGroupState: StateFlow<Loadable<RuleGroupSnapshot>> by lazy {
                 RuleAppEnvironment(apps, launcher)
             },
             SubscriptionConfigStore.observe(),
-            SettingsRepository.keywordSettings,
         )
         .stateIn(applicationScope(), SharingStarted.Eagerly, Loadable.Loading)
 }

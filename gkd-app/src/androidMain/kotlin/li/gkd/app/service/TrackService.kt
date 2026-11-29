@@ -32,10 +32,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import li.gkd.app.data.publicBounds
 import li.gkd.app.app
 import li.gkd.app.model.ScreenSize
 import li.gkd.app.notif.NotificationCatalog
-import li.gkd.app.priv.toHidden
 import li.gkd.app.resources.*
 import li.gkd.app.util.AndroidTarget
 import li.gkd.app.util.IntentUtils
@@ -334,8 +334,8 @@ class TrackService : LifecycleHookService(), SavedStateRegistryOwner {
         fun addA11yNodePosition(node: AccessibilityNodeInfo) {
             service?.addPoint(
                 TrackPoint(
-                    node.toHidden.boundsInScreen.centerX().toFloat(),
-                    node.toHidden.boundsInScreen.centerY().toFloat(),
+                    node.publicBounds().centerX().toFloat(),
+                    node.publicBounds().centerY().toFloat(),
                 ),
             )
         }

@@ -33,11 +33,7 @@ import li.gkd.app.ui.util.ActionToastTemplate
 object AndroidToastUtils {
     private val darkTheme: Boolean
         get() =
-            settings.value.enableDarkTheme
-                ?: app.resources.configuration.let {
-                    it.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-                        Configuration.UI_MODE_NIGHT_YES
-                }
+            false
 
     private val toastYOffset: Int
         get() = (ScreenUtils.getSize().height * 0.12f).toInt()

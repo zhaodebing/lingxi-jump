@@ -100,7 +100,7 @@ object CompatTaskStackListener : ITaskStackListener.Stub() {
         observeTask("onTaskMovedToFront(id)", taskId = taskId)
 
     override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
-        if (AndroidTarget.Q && taskInfo.toHidden.displayId != Display.DEFAULT_DISPLAY) {
+        if (AndroidTarget.Q && displayIdOf(taskInfo) != Display.DEFAULT_DISPLAY) {
             return
         }
         observeTask("onTaskMovedToFront(info)", taskInfo.topActivity)
@@ -151,4 +151,14 @@ object CompatTaskStackListener : ITaskStackListener.Stub() {
     fun onLockTaskModeChanged(mode: Int) = Unit
 
     fun onTaskProfileLocked(taskId: Int, userId: Int) = Unit
+    /** 反射读 displayId（隐藏字段），读不到当作主屏 */
+    private fun displayIdOf(taskInfo: ActivityManager.RunningTaskInfo): Int =
+        runCatching {
+                taskInfo.javaClass
+                    .getField("displayId")
+                    .apply { isAccessible = true }
+                    .getInt(taskInfo)
+            }
+            .getOrDefault(android.view.Display.DEFAULT_DISPLAY)
+
 }

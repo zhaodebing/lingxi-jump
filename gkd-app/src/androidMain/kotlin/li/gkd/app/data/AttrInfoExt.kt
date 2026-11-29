@@ -1,15 +1,15 @@
 package li.gkd.app.data
 
+import li.gkd.app.data.publicBounds
 import android.view.accessibility.AccessibilityNodeInfo
 import li.gkd.app.matching.query.compatChecked
 import li.gkd.app.model.AttrInfo
-import li.gkd.app.priv.toHidden
 
 fun AccessibilityNodeInfo.toAttrInfo(
     index: Int,
     depth: Int,
 ): AttrInfo {
-    val rect = this.toHidden.boundsInScreen
+    val rect = this.publicBounds()
     val appId = this.packageName?.toString() ?: ""
     val id: String? = this.viewIdResourceName
     val idPrefix = "$appId:id/"

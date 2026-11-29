@@ -1,6 +1,5 @@
 package li.gkd.app.rule
 
-import li.gkd.app.keyword.KeywordRules
 import li.gkd.app.model.AppInfo
 import li.gkd.app.subscription.RawSubscription
 import li.gkd.app.subscription.UsedSubsEntry
@@ -109,9 +108,7 @@ object RuleGroupSummaryBuilder {
             if (globalGroups.isEmpty()) emptyMap()
             else
                 appInfoById.mapValues { (appId, info) ->
-                    // 灵犀喂养也是一条全局组，但它不是订阅规则——应用列表里不该给每个应用都记 1 个
                     globalGroups.count { resolved ->
-                        resolved.subscription.id != KeywordRules.SUBS_ID &&
                         RuleGroupPolicy.getGlobalGroupChecked(
                             resolved.subscription,
                             resolved.excludeData,

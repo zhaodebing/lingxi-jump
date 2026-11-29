@@ -1,345 +1,327 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>灵犀跳跃 · 只跳开屏广告的安卓工具</title>
-<meta name="description" content="灵犀跳跃是一款安卓开屏广告跳过工具，免 root、不联网、不采集数据。只跳开屏广告，应用内部一概不碰。点完会回头验证，没跳掉不算成功。支持自定义关键词与 GKD 订阅规则。">
-<meta name="keywords" content="开屏广告,跳过广告,安卓去广告,开屏广告怎么关闭,GKD,灵犀跳跃,免root,跳过开屏,广告跳过工具">
-<meta name="robots" content="index,follow">
-<link rel="canonical" href="https://zhaodebing.github.io/lingxi-jump/">
-<meta property="og:type" content="website">
-<meta property="og:title" content="灵犀跳跃 · 只跳开屏广告">
-<meta property="og:description" content="只跳开屏广告，应用内部一概不碰。点完会回头验证，没跳掉不算成功。免 root、不联网、不采集数据。">
-<meta property="og:url" content="https://zhaodebing.github.io/lingxi-jump/">
-<meta property="og:image" content="https://zhaodebing.github.io/lingxi-jump/og.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="灵犀跳跃 · 只跳开屏广告">
-<meta name="twitter:description" content="只跳开屏广告，其余一概不碰。免 root、不联网、不采集数据。">
-<meta name="twitter:image" content="https://zhaodebing.github.io/lingxi-jump/og.png">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>灵犀跳跃 · 打开应用，广告自己走开</title>
+<meta name="description" content="灵犀跳跃是开源的 Android 开屏广告跳过工具：内置词表开箱即用，兼容 GKD 订阅规则，两条通道共用一个点击出口。" />
+<meta name="theme-color" content="#0d1411" />
+<meta property="og:title" content="灵犀跳跃 · 开屏广告跳过" />
+<meta property="og:description" content="内置词表 + 订阅规则双通道，一个点击出口，跨通道去重、同通道零等待。" />
+<meta property="og:image" content="icon.png" />
+<link rel="icon" href="icon.png" />
 <style>
   :root{
-    --green:#1d6b47; --green-lt:#2f9060; --green-dk:#0d3d28;
-    --ink:#0f1f18; --sub:#5c6f65; --line:#e3ece6;
-    --bg:#f6faf7; --card:#ffffff;
-    --radius:20px;
+    --bg:#0b100e;
+    --bg-soft:#0f1512;
+    --card:#131b17;
+    --line:#1f2b25;
+    --text:#e8f0eb;
+    --sub:#9fb3a8;
+    --foot:#6d8278;
+    --green:#3ddc84;
+    --green-deep:#1b713d;
+    --radius:18px;
+    --maxw:1080px;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+    margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
   }
   a{color:inherit;text-decoration:none}
-  .wrap{max-width:760px;margin:0 auto;padding:0 20px}
-
-  /* ---------- HERO ---------- */
-  .hero{
-    position:relative;overflow:hidden;
-    background:radial-gradient(120% 90% at 50% -10%,#2f9060 0%,#1d6b47 42%,#0d3d28 100%);
-    color:#fff;padding:64px 0 132px;text-align:center;
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px}
+  /* ---------- nav ---------- */
+  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(11,16,14,.78);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:18px;height:62px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.2px}
+  .brand img{width:28px;height:28px;border-radius:8px}
+  .nav-links{display:flex;gap:18px;margin-left:auto;font-size:14px;color:var(--sub)}
+  .nav-links a:hover{color:var(--text)}
+  @media (max-width:720px){.nav-links{display:none}}
+  /* ---------- hero ---------- */
+  .hero{position:relative;padding:74px 0 56px;overflow:hidden}
+  .hero::before{
+    content:"";position:absolute;inset:-30% 30% 40% -20%;
+    background:radial-gradient(closest-side,rgba(61,220,132,.16),transparent 70%);
+    pointer-events:none;
   }
-  .hero::after{
-    content:"";position:absolute;left:0;right:0;bottom:-1px;height:64px;
-    background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0;
-  }
-  .hero .glow{
-    position:absolute;width:420px;height:420px;border-radius:50%;
-    background:radial-gradient(circle,rgba(120,255,190,.22),transparent 65%);
-    top:-140px;left:50%;transform:translateX(-50%);pointer-events:none;
-  }
-  .badge{
-    display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
-    color:#b7e7cd;border:1px solid rgba(183,231,205,.32);border-radius:999px;
-    padding:6px 14px;margin-bottom:22px;backdrop-filter:blur(4px);
-  }
-  .logo{
-    width:88px;height:88px;margin:0 auto 22px;border-radius:26px;
-    background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
-    display:flex;align-items:center;justify-content:center;font-size:44px;
-    box-shadow:0 18px 44px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.28);
-  }
-  h1{font-size:38px;line-height:1.2;margin:0 0 14px;letter-spacing:.02em;font-weight:800}
-  .tag{font-size:17px;color:#cfe8da;margin:0 0 6px}
-  .tag b{color:#fff;font-weight:700}
-  .hero-meta{font-size:13px;color:#93bfa8;margin:18px 0 0;letter-spacing:.02em}
-
-  /* ---------- CTA ---------- */
-  .cta{
-    display:flex;gap:12px;justify-content:center;flex-wrap:wrap;
-    margin:-88px auto 0;position:relative;z-index:2;
-  }
-  .btn{
-    display:inline-flex;align-items:center;gap:8px;
-    padding:16px 30px;border-radius:16px;font-weight:700;font-size:16px;
-    transition:transform .16s ease,box-shadow .16s ease;
-  }
-  .btn:active{transform:scale(.97)}
-  .btn-main{
-    background:linear-gradient(180deg,#2f9060,#1d6b47);color:#fff;
-    box-shadow:0 14px 34px rgba(29,107,71,.34),inset 0 1px 0 rgba(255,255,255,.22);
-  }
-  .btn-ghost{
-    background:#fff;color:var(--green-dk);border:1.5px solid var(--line);
-    box-shadow:0 8px 22px rgba(15,40,30,.06);
-  }
-
-  /* ---------- SECTIONS ---------- */
-  section{padding:56px 0 8px}
-  .eyebrow{
-    font-size:12px;letter-spacing:.16em;text-transform:uppercase;
-    color:var(--green-lt);font-weight:700;margin:0 0 10px;
-  }
-  h2{font-size:24px;margin:0 0 12px;letter-spacing:.01em;line-height:1.35}
-  .lead{color:var(--sub);font-size:15px;margin:0 0 26px}
-
-  .grid{display:grid;gap:14px}
-  @media(min-width:620px){.grid.two{grid-template-columns:1fr 1fr}}
-  @media(min-width:620px){.grid.three{grid-template-columns:repeat(3,1fr)}}
-
-  .card{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:22px 20px;box-shadow:0 1px 2px rgba(15,40,30,.03),0 12px 30px rgba(15,40,30,.04);
-  }
-  .card .ico{
-    width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(180deg,#e8f6ee,#d7efe2);font-size:20px;margin-bottom:14px;
-  }
-  .card h3{font-size:16px;margin:0 0 8px;font-weight:700}
-  .card p{margin:0;color:var(--sub);font-size:14px;line-height:1.7}
-
-  /* 证据条 */
-  .chips{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0}
-  .chip{
-    display:inline-flex;align-items:center;gap:8px;
-    background:#fff;border:1px solid var(--line);border-radius:999px;
-    padding:10px 16px;font-size:14px;color:var(--ink);font-weight:600;
-    box-shadow:0 6px 18px rgba(15,40,30,.05);
-  }
-  .chip i{font-style:normal;color:var(--green-lt)}
-  .note{
-    margin:18px 0 0;padding:16px 18px;border-radius:16px;
-    background:#eef7f1;border:1px solid #dbeee3;color:#2b4a3b;font-size:14px;
-  }
-
-  /* 截图 */
-  .shots{
-    display:flex;gap:14px;overflow-x:auto;padding:4px 0 12px;
-    scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
-  }
-  .shots img{
-    height:420px;border-radius:18px;border:1px solid var(--line);
-    box-shadow:0 16px 36px rgba(15,40,30,.10);scroll-snap-align:start;flex:0 0 auto;
-  }
-
-  /* 表格 */
-  .tbl{width:100%;border-collapse:collapse;font-size:14px;background:#fff;
-       border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-  .tbl th,.tbl td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line)}
-  .tbl th{font-size:13px;color:var(--sub);font-weight:600;background:#fbfdfc}
-  .tbl tr:last-child td{border-bottom:none}
-  .tbl td:last-child{color:var(--sub)}
-  .tbl b{color:var(--green)}
-
-  /* FAQ */
-  details{
-    background:#fff;border:1px solid var(--line);border-radius:16px;
-    padding:16px 18px;margin-bottom:10px;
-  }
-  details[open]{box-shadow:0 10px 26px rgba(15,40,30,.06)}
-  summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;
-    display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center;position:relative}
+  @media (max-width:860px){.hero-grid{grid-template-columns:1fr;gap:28px}}
+  .tag{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--green);
+    border:1px solid rgba(61,220,132,.28);background:rgba(61,220,132,.07);
+    padding:5px 12px;border-radius:999px;margin-bottom:18px}
+  h1{font-size:clamp(30px,4.6vw,50px);line-height:1.2;margin:0 0 16px;letter-spacing:-.5px}
+  h1 em{font-style:normal;color:var(--green)}
+  .lede{color:var(--sub);font-size:17px;margin:0 0 28px;max-width:36em}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;font-weight:600;font-size:15px;
+    border:1px solid transparent;transition:.18s}
+  .btn-primary{background:var(--green);color:#06210f}
+  .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn-ghost{border-color:var(--line);color:var(--text)}
+  .btn-ghost:hover{border-color:#2c3f36}
+  .meta{margin-top:18px;font-size:13px;color:var(--foot)}
+  .hero-card{background:linear-gradient(180deg,#141d18,#101714);border:1px solid var(--line);
+    border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:14px;align-items:center}
+  .hero-card img{width:104px;height:104px;border-radius:24px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+  .hero-card .ver{font-size:13px;color:var(--sub)}
+  .hero-card .sha{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--foot);word-break:break-all;text-align:center}
+  /* ---------- sections ---------- */
+  section{padding:58px 0;border-top:1px solid var(--line)}
+  .sec-head{margin-bottom:30px}
+  .sec-head h2{font-size:clamp(22px,2.6vw,30px);margin:0 0 8px;letter-spacing:-.3px}
+  .sec-head p{margin:0;color:var(--sub);max-width:44em}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:860px){.cards{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card h3{margin:0 0 8px;font-size:17px}
+  .card p{margin:0;color:var(--sub);font-size:14.5px}
+  .card .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+    background:rgba(61,220,132,.1);color:var(--green);margin-bottom:14px;font-size:18px}
+  /* flow */
+  .flow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;
+    background:var(--bg-soft);border:1px solid var(--line);border-radius:var(--radius);padding:24px 18px;margin-top:6px}
+  .node{border:1px solid var(--line);background:#111a16;border-radius:12px;padding:10px 14px;font-size:14px;white-space:nowrap}
+  .node.hot{border-color:rgba(61,220,132,.45);background:rgba(61,220,132,.08);color:var(--green)}
+  .arrow{color:var(--foot)}
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:4px}
+  th,td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--sub);font-weight:500;font-size:13px}
+  td:first-child{color:var(--text);white-space:nowrap}
+  td:last-child{color:var(--green)}
+  .tbl-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+  /* list */
+  .checks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .checks li{display:flex;gap:10px;color:var(--sub);font-size:14.5px}
+  .checks b{color:var(--text);font-weight:600}
+  .checks .dot{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(61,220,132,.12);color:var(--green);font-size:11px;margin-top:3px}
+  /* faq */
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+  details[open]{border-color:#2a3d34}
+  summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none}
   summary::-webkit-details-marker{display:none}
-  summary::after{content:"＋";color:var(--green-lt);font-weight:400;font-size:18px;line-height:1}
+  summary::after{content:"＋";float:right;color:var(--foot)}
   details[open] summary::after{content:"－"}
-  details p{margin:12px 0 0;color:var(--sub);font-size:14px;line-height:1.75}
-
-  code{
-    background:#eef3f0;padding:2px 7px;border-radius:6px;font-size:12.5px;
-    word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  }
-  .hash{display:block;background:#0f1f18;color:#a8d8bf;padding:14px 16px;border-radius:14px;
-        font-size:12px;line-height:1.7;word-break:break-all;margin-top:10px}
-
-  footer{
-    margin-top:56px;padding:36px 0 44px;border-top:1px solid var(--line);
-    text-align:center;color:#8b9a92;font-size:12.5px;line-height:2.1;
-  }
-  footer a{color:var(--green-lt);font-weight:600}
-  .pills{margin-bottom:10px}
-  .pill{display:inline-block;background:#eef7f1;color:var(--green);
-    border-radius:999px;padding:4px 13px;font-size:12px;margin:0 3px 6px;font-weight:600}
-  .divider{height:1px;background:var(--line);margin:40px 0 0}
+  details p{margin:10px 0 0;color:var(--sub);font-size:14.5px}
+  code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#0d1512;border:1px solid var(--line);
+    padding:2px 6px;border-radius:6px;color:#cfe6da}
+  footer{border-top:1px solid var(--line);padding:34px 0 48px;color:var(--foot);font-size:13.5px}
+  .foot-grid{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
+  .foot-links{display:flex;gap:16px;flex-wrap:wrap}
+  .foot-links a:hover{color:var(--text)}
+  .warn{margin-top:14px;color:#8a9c92;font-size:12.5px;line-height:1.7}
 </style>
-<script type="application/ld+json">
-{
-  "@context":"https://schema.org",
-  "@graph":[
-    {
-      "@type":"SoftwareApplication",
-      "name":"灵犀跳跃",
-      "applicationCategory":"UtilitiesApplication",
-      "operatingSystem":"Android 8.0+",
-      "description":"安卓开屏广告跳过工具。只跳开屏广告，应用内部一概不碰；点完会回头验证，没跳掉不算成功。",
-      "url":"https://zhaodebing.github.io/lingxi-jump/",
-      "downloadUrl":"https://github.com/zhaodebing/lingxi-jump/releases/latest",
-      "softwareVersion":"2.2.8",
-      "license":"https://www.gnu.org/licenses/gpl-3.0.html",
-      "offers":{"@type":"Offer","price":"0","priceCurrency":"CNY"}
-    },
-    {
-      "@type":"FAQPage",
-      "mainEntity":[
-        {"@type":"Question","name":"安卓开屏广告怎么跳过？","acceptedAnswer":{"@type":"Answer","text":"安装灵犀跳跃，开启无障碍服务，在「灵犀喂养」里填一个「跳过」即可生效。想覆盖更多应用，可以再导入一个 GKD 订阅。"}},
-        {"@type":"Question","name":"需要 root 吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。使用系统无障碍服务即可，也可以配合 Shizuku 或一次性 ADB 授权使用自动化模式。"}},
-        {"@type":"Question","name":"会不会误点应用内部的按钮？","acceptedAnswer":{"@type":"Answer","text":"不会。判定要求屏幕上确实存在广告证据才动手，并排除输入框里的文字、列表与标签栏里的文字，搜索页、详情页、网页页整页不处理。"}},
-        {"@type":"Question","name":"哪些开屏广告跳不掉？","acceptedAnswer":{"@type":"Answer","text":"自绘开屏（例如豆瓣、酷安）跳不掉。这类广告的画面由应用自己绘制，无障碍树里只有一整块可点区域，没有独立的跳过按钮节点。"}},
-        {"@type":"Question","name":"会采集数据吗？","acceptedAnswer":{"@type":"Answer","text":"不会。不采集设备信息、不埋点、不上报。唯一的联网行为是你手动添加订阅并点击更新时访问该链接。"}}
-      ]
-    }
-  ]
-}
-</script>
 </head>
 <body>
 
-<header class="hero">
-  <div class="glow"></div>
-  <div class="wrap">
-    <span class="badge">OPEN SOURCE · GPL-3.0</span>
-    <div class="logo">🐬</div>
-    <h1>灵犀跳跃</h1>
-    <p class="tag">开屏广告，<b>一闪而过</b></p>
-    <p class="tag" style="font-size:14px;opacity:.85">只跳开屏，其余一概不碰</p>
-    <p class="hero-meta">v2.2.8 · 4.6 MB · Android 8.0+ · 无需 root</p>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><img src="icon.png" alt="灵犀跳跃" />灵犀跳跃</a>
+    <nav class="nav-links">
+      <a href="#ability">能力</a>
+      <a href="#speed">速度</a>
+      <a href="#battery">省电</a>
+      <a href="#install">安装</a>
+      <a href="#faq">常见问题</a>
+      <a href="https://github.com/zhaodebing/lingxi-jump" target="_blank" rel="noopener">GitHub</a>
+    </nav>
   </div>
 </header>
 
-<div class="wrap">
-  <div class="cta">
-    <a class="btn btn-main" href="https://github.com/zhaodebing/lingxi-jump/releases/latest">↓ 下载 APK</a>
-    <a class="btn btn-ghost" href="https://github.com/zhaodebing/lingxi-jump">查看源码</a>
+<main id="top">
+  <section class="hero" style="border-top:none">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="tag">开源 · 离线 · 不收集数据</span>
+        <h1>打开应用，<em>广告自己走开</em>。</h1>
+        <p class="lede">
+          灵犀跳跃是一个专注于开屏广告的 Android 工具。它自带词表，装上就能用；
+          也完整支持订阅规则，按选择器精确点击。两条通道共用一个点击出口，
+          谁也不补枪、谁也不抢跑。
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/zhaodebing/lingxi-jump/releases/latest">下载最新版</a>
+          <a class="btn btn-ghost" href="https://github.com/zhaodebing/lingxi-jump">查看源码</a>
+        </div>
+        <p class="meta">v3.10.0 · Android 8.0 及以上 · 无需 root · 无账号</p>
+      </div>
+      <div class="hero-card">
+        <img src="icon.png" alt="灵犀跳跃图标" />
+        <div class="ver">v3.10.0（code 265）</div>
+        <div class="sha">SHA-256<br />61033a1ca282b9488392f3ad33e2c745460941a98ec7cc8159cde3f290ff1c82</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ability">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>三件事，做透</h2>
+        <p>不做全能工具箱，只把「开屏那三秒」做对。</p>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <div class="ico">◐</div>
+          <h3>灵犀喂养</h3>
+          <p>用系统文本索引找「跳过 / 跳過 / 略過 / 关闭广告」，一次跨进程调用就拿到候选。
+             「跳过 5」「5s 跳过」「5秒后跳过」都认。不做任何配置也能跳。</p>
+        </div>
+        <div class="card">
+          <div class="ico">◆</div>
+          <h3>订阅规则</h3>
+          <p>沿用 GKD 的选择器与订阅生态，精确到节点、坐标、多步动作。
+             你写的规则、订阅里的规则，原样生效。</p>
+        </div>
+        <div class="card">
+          <div class="ico">◎</div>
+          <h3>一个点击出口</h3>
+          <p>不管动作来自哪条通道，最后都经过同一个门：
+             跨通道去重，同一通道零等待。不会出现「灵犀点一下、规则又补一枪」的误触。</p>
+        </div>
+      </div>
+      <div class="flow" aria-label="通道示意">
+        <span class="node">无障碍事件</span>
+        <span class="arrow">→</span>
+        <span class="node">灵犀喂养</span>
+        <span class="arrow">↘</span>
+        <span class="node hot">SkipDispatcher</span>
+        <span class="arrow">→</span>
+        <span class="node">点击</span>
+        <span class="arrow">→</span>
+        <span class="node">触发记录</span>
+        <span class="arrow">↗</span>
+        <span class="node">订阅规则</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="speed">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>速度</h2>
+        <p>同样是「打开应用 → 广告消失」，这条路被砍短了几段。</p>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>环节</th><th>通常是怎样</th><th>这里</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>找节点</td><td>遍历整棵无障碍树，逐个读属性</td><td>系统文本索引，一次调用拿到候选</td></tr>
+            <tr><td>节点读取</td><td>每读一个属性跨一次线程</td><td>整段求值只跨一次线程</td></tr>
+            <tr><td>属性读取</td><td>每条规则都重新跨进程读同一棵树</td><td>一轮查询内共享属性快照</td></tr>
+            <tr><td>首次探测</td><td>等第一个无障碍事件</td><td>进入应用后 80 / 260 / 520 / 900 / 1400 ms 主动补探</td></tr>
+            <tr><td>事件合流</td><td>统一 100 ms</td><td>开屏期 32 ms，稳态 100 ms</td></tr>
+            <tr><td>多步规则</td><td>第二枪被当成另一个通道而排队</td><td>同一通道背靠背，实测 123 ms 间隔原样保留</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="checks" style="margin-top:22px">
+        <li><span class="dot">✓</span><span><b>不牺牲覆盖率</b>：文本索引扑空时（开屏这六秒内）会回退一次整树遍历，两条路都走。</span></li>
+        <li><span class="dot">✓</span><span><b>不牺牲正确性</b>：跨通道去重只挡"同一颗按钮 / 同一个落点"，不同位置从不互相拦。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="battery">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>省电</h2>
+        <p>无障碍类应用最容易在后台偷偷烧 CPU。这里的取舍是：该快的时候快，不该动的时候一动不动。</p>
+      </div>
+      <ul class="checks">
+        <li><span class="dot">✓</span><span><b>整树兜底只在开屏窗口</b>：进入应用 6 秒后只走文本索引，不再为"这一页有没有跳过按钮"扫描上百个节点。</span></li>
+        <li><span class="dot">✓</span><span><b>事件分档节流</b>：开屏期 120 ms 一次，稳态 400 ms 一次 —— 广告页每秒几十条事件也不会把电池吃穿。</span></li>
+        <li><span class="dot">✓</span><span><b>缓存该缓的</b>：窗口根节点 250 ms、桌面包名、状态栏高度、一轮查询内的节点属性，都只取一次。</span></li>
+        <li><span class="dot">✓</span><span><b>没有常驻轮询</b>：不持有 WakeLock，不跑前台服务，不联网上报。没有事件就没有工作。</span></li>
+        <li><span class="dot">✓</span><span><b>整页否决</b>：页面里出现列表 / 网页容器就一个都不点 —— 既是省电，也是不误触信息流。</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>安装</h2>
+        <p>覆盖安装即可升级，设置与规则都会保留。</p>
+      </div>
+      <div class="cards" style="grid-template-columns:1fr 1fr">
+        <div class="card">
+          <h3>三步</h3>
+          <p style="line-height:2">
+            1. 下载 APK 并安装（首次需允许「安装未知来源应用」）<br />
+            2. 打开应用，按引导开启无障碍服务<br />
+            3. 回到「灵犀喂养」输入激活码，或直接在订阅里添加规则
+          </p>
+        </div>
+        <div class="card">
+          <h3>版本与签名</h3>
+          <p style="line-height:1.9">
+            版本 <b style="color:var(--text)">v3.10.0</b>（code 265）<br />
+            签名证书 SHA-256：<br />
+            <code>b5e3158499cee7108b5f1193f29b67ae15a4d0d31217c9ab508fa0a9cf3365a3</code>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head"><h2>常见问题</h2></div>
+      <details>
+        <summary>为什么需要无障碍权限？</summary>
+        <p>「看到屏幕上的跳过按钮并点掉」这件事，只有无障碍服务能做到：它既能读节点树，也能代替手指点击。灵犀跳跃只用它做这一件事，不读你的输入内容、不截屏、不上传任何数据。</p>
+      </details>
+      <details>
+        <summary>会不会在信息流里误点？</summary>
+        <p>不会。命中候选之后还有一道整页否决：页面里出现 RecyclerView / ListView / WebView / ScrollView / EditText 这类容器，就整页不处理 —— 信息流里的「跳过」通常是内容的一部分，点它就是误触。</p>
+      </details>
+      <details>
+        <summary>和 GKD 冲突吗？</summary>
+        <p>包名是 <code>com.lingxi.jump</code>，可以和 GKD 共存。但两者都开着无障碍、都去点同一个按钮并没有意义，建议二选一；灵犀跳跃本身就内置了 GKD 的订阅规则能力。</p>
+      </details>
+      <details>
+        <summary>能跳过哪些广告？</summary>
+        <p>主要是应用启动时的开屏广告，以及文字是「跳过 / 关闭广告」这类的浮层。视频前贴片、信息流内嵌广告不在范围内 —— 那是另一类问题。</p>
+      </details>
+      <details>
+        <summary>激活码是什么？</summary>
+        <p>一个本地开关，校验完全在设备上完成，不联网。它只是把「内置词表」这半边打开，订阅规则那半边任何时候都能用。</p>
+      </details>
+      <details>
+        <summary>收集什么数据？</summary>
+        <p>什么都不收集。没有账号、没有埋点、没有网络请求。触发记录只写在本机数据库里，删应用就没了。</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="#top" style="font-size:14px"><img src="icon.png" alt="" style="width:20px;height:20px;border-radius:6px" />灵犀跳跃</a>
+        <div class="warn">
+          本项目基于 <a href="https://github.com/gkd-kit/gkd" target="_blank" rel="noopener" style="color:#9fb3a8">gkd-kit/gkd</a>
+          修改，遵循 GPL-3.0-only 开源。<br />
+          仅供学习交流，禁止用于商业或非法用途。
+        </div>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/zhaodebing/lingxi-jump">源码</a>
+        <a href="https://github.com/zhaodebing/lingxi-jump/releases">版本发布</a>
+        <a href="https://github.com/zhaodebing/lingxi-jump/issues">问题反馈</a>
+        <a href="https://www.gnu.org/licenses/gpl-3.0.html">许可协议</a>
+      </div>
+    </div>
   </div>
-
-  <section>
-    <p class="eyebrow">How it decides</p>
-    <h2>屏幕上真的有广告，才动手</h2>
-    <p class="lead">不看页面叫什么名字，而是看屏幕上有没有广告。动手之前先扫一遍页面，三条证据满足任意一条才动手。</p>
-    <div class="chips">
-      <span class="chip"><i>◆</i> 全屏素材占屏 ≥55%</span>
-      <span class="chip"><i>◆</i> 有「广告 / 点击跳转」字样</span>
-      <span class="chip"><i>◆</i> 可点控件只有 1~8 个</span>
-    </div>
-    <div class="note">
-      三条都不成立 → 屏幕上没有广告 → <b>一个字都不点</b>。<br>
-      所以「跳过」在屏幕任何位置都能识别，左上、右下、正中间都行。
-    </div>
-  </section>
-
-  <section>
-    <p class="eyebrow">Why different</p>
-    <h2>三个和同类不一样的地方</h2>
-    <div class="grid three" style="margin-top:22px">
-      <div class="card">
-        <div class="ico">↺</div>
-        <h3>点完会回头看一眼</h3>
-        <p>点击后等 500ms 复核「跳过」还在不在。还在就说明没跳掉：不弹提示、不计数，也不会对着同一处反复点。</p>
-      </div>
-      <div class="card">
-        <div class="ico">⚙</div>
-        <h3>规矩由你定</h3>
-        <p>生效时间、每屏最多几次、两次尝试间隔，都能改。默认值已经够用。</p>
-      </div>
-      <div class="card">
-        <div class="ico">⛨</div>
-        <h3>纯本地运行</h3>
-        <p>不采集、不上传、不埋点。规则与记录只存在这台手机上。</p>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <p class="eyebrow">Screens</p>
-    <h2>界面长这样</h2>
-    <p class="lead">没有多余的页面。打开就是状态，投喂规则里两件事：填词，或者贴订阅链接。</p>
-    <div class="shots">
-      <img src="./screens/1.jpg" alt="灵犀跳跃首页" loading="lazy">
-      <img src="./screens/2.jpg" alt="灵犀喂养设置页" loading="lazy">
-      <img src="./screens/3.jpg" alt="触发记录" loading="lazy">
-    </div>
-  </section>
-
-  <section>
-    <p class="eyebrow">Capability</p>
-    <h2>能做什么，不能做什么</h2>
-    <table class="tbl" style="margin-top:18px">
-      <tr><th>场景</th><th>行为</th></tr>
-      <tr><td>应用启动时的开屏广告</td><td><b>跳过</b></td></tr>
-      <tr><td>屏幕任意位置的「跳过」</td><td><b>都能识别</b></td></tr>
-      <tr><td>广告 SDK 的控件 id</td><td><b>按 id 点</b></td></tr>
-      <tr><td>输入框里打的字</td><td>不碰</td></tr>
-      <tr><td>列表 / 标签栏里的字</td><td>不碰</td></tr>
-      <tr><td>普通页面上的「跳过」</td><td>不碰</td></tr>
-      <tr><td>自绘开屏（抖音、酷安那类）</td><td>交给订阅规则</td></tr>
-    </table>
-  </section>
-
-  <section>
-    <p class="eyebrow">Get started</p>
-    <h2>三步就能用</h2>
-    <div class="grid" style="margin-top:22px">
-      <div class="card">
-        <h3>01 · 装</h3>
-        <p>下载 APK 安装。包名 <code>com.lingxi.jump</code>，可与官方 GKD 共存。</p>
-      </div>
-      <div class="card">
-        <h3>02 · 开无障碍</h3>
-        <p>首页「无障碍服务」→ 按引导到系统设置勾选「灵犀跳跃」。</p>
-      </div>
-      <div class="card">
-        <h3>03 · 给它规则</h3>
-        <p>投喂规则 → 点 <code>+</code> 粘贴 GKD 订阅链接；或直接在「灵犀喂养」里填一个 <code>跳过</code>。</p>
-      </div>
-    </div>
-    <div class="note" style="margin-top:16px">
-      <b>提速提示：</b>订阅里的「全局规则组」建议关掉——它对每个应用都参与匹配，是最拖速度的部分。
-      订阅里 99% 是应用级规则，关掉全局组不影响它们。
-    </div>
-  </section>
-
-  <section>
-    <p class="eyebrow">FAQ</p>
-    <h2>常见问题</h2>
-    <div style="margin-top:20px">
-      <details><summary>装了没反应？</summary><p>先看首页「无障碍服务」是不是"已连接"。MIUI / ColorOS 还需要允许"后台弹出界面"与"自启动"，并在最近任务里锁定。</p></details>
-      <details><summary>某个应用跳不掉？</summary><p>多半是自绘开屏——画面由应用自己画，无障碍树里没有独立按钮。这类只能交给订阅规则，或等广告自己结束。</p></details>
-      <details><summary>会不会误点？</summary><p>不会。判定是"有广告才动手"，再加输入框、滚动列表、整屏容器三道否决。每一条都对应一次真实踩过的坑。</p></details>
-      <details><summary>点了没反应？</summary><p>点完 500ms 会复核：还在就不弹提示、不计数，也不会对着同一处反复点。</p></details>
-      <details><summary>通知栏那条能去掉吗？</summary><p>可以。首页 → 自启与省电 → 常驻通知。它是前台服务，用来保证服务不被系统杀掉。</p></details>
-      <details><summary>能在「最近任务」里隐藏吗？</summary><p>可以。首页 → 自启与省电 → 后台隐藏。建议先给任务加锁再隐藏。</p></details>
-      <details><summary>需要 root 吗？</summary><p>不需要。系统无障碍服务就够，也可以配合 Shizuku 或一次性 ADB 授权。</p></details>
-      <details><summary>数据安全吗？</summary><p>不采集设备信息、不埋点、不上报。唯一联网行为是你手动添加订阅并点「更新」时。</p></details>
-    </div>
-  </section>
-
-  <section>
-    <p class="eyebrow">Verify</p>
-    <h2>校验（v2.2.8）</h2>
-    <p class="lead">下载后可自行核对，确认没有被替换：</p>
-    <code class="hash">sha256: a05d141f0e78f39e26e31cd8e77064146786012d71bbdb7805b470e66629e53e</code>
-    <p class="lead" style="margin-top:14px">签名证书（所有版本一致）：</p>
-    <code class="hash">b5:e3:15:84:99:ce:e7:10:8b:5f:11:93:f2:9b:67:ae:15:a4:d0:d3:12:17:c9:ab:50:8f:a0:a9:cf:33:65:a3</code>
-  </section>
-
-  <footer>
-    <div class="pills">
-      <span class="pill">开源</span><span class="pill">GPL-3.0-only</span><span class="pill">不采集数据</span>
-    </div>
-    基于 <a href="https://github.com/gkd-kit/gkd">gkd-kit/gkd</a> 二次开发 · <a href="https://github.com/zhaodebing/lingxi-jump/issues">问题反馈</a><br>
-    完全免费，功能不加锁 · 公众号：趣味暖心
-  </footer>
-</div>
+</footer>
 
 </body>
 </html>

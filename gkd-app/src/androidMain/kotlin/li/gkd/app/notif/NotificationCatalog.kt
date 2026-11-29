@@ -5,14 +5,10 @@ import kotlin.reflect.KClass
 import li.gkd.app.META
 import li.gkd.app.resources.*
 import li.gkd.app.service.ActivityService
-import li.gkd.app.service.ButtonService
-import li.gkd.app.service.DebugService
 import li.gkd.app.service.EventService
 import li.gkd.app.service.LifecycleHookService
 import li.gkd.app.service.MatchDiagnosticService
-import li.gkd.app.service.ScreenshotService
 import li.gkd.app.service.TrackService
-import li.gkd.app.snapshot.SnapshotScreenshotStatus
 import li.gkd.app.ui.navigation.AdvancedSection
 import li.gkd.app.util.Constants
 import org.jetbrains.compose.resources.StringResource
@@ -131,63 +127,11 @@ object NotificationCatalog {
             uri = uri,
         )
 
-    fun screenshot() =
-        ForegroundNotification(
-            key = ForegroundNotificationKey.Screenshot,
-            titleResource = Res.string.screenshot_capture_enabled,
-            textResource = Res.string.screenshot_capture_notification_description,
-            uri = AdvancedSection.SnapshotSettings.uri,
-            stopService = ScreenshotService::class,
-        )
-
-    fun button() =
-        ForegroundNotification(
-            key = ForegroundNotificationKey.Button,
-            titleResource = Res.string.snapshot_button_enabled,
-            textResource = Res.string.snapshot_button_notification_description,
-            uri = AdvancedSection.SnapshotButton.uri,
-            stopService = ButtonService::class,
-        )
-
-    fun debug(port: Int, localNetworkIps: List<String> = emptyList()) =
-        ForegroundNotification(
-            key = ForegroundNotificationKey.Debug,
-            titleResource = Res.string.debug_service_enabled,
-            textValue =
-                localNetworkIps
-                    .ifEmpty { listOf(Constants.loopbackHost) }
-                    .joinToString(", ") { "$it:$port" },
-            uri = AdvancedSection.Http.uri,
-            stopService = DebugService::class,
-        )
-
     fun expose() =
         ForegroundNotification(
             key = ForegroundNotificationKey.Expose,
             titleResource = Res.string.external_call_processing,
             textResource = Res.string.external_call_notification_description,
-        )
-
-    fun snapshotSaved(
-        appName: String,
-        activityId: String?,
-        screenshotStatus: SnapshotScreenshotStatus,
-        savedToDownloads: Boolean,
-        exportDetail: String? = null,
-    ) =
-        PostedNotification(
-            key = PostedNotificationKey.SnapshotSaved,
-            title = Res.string.snapshot_saved_app.getSync(appName),
-            text =
-                buildList {
-                        activityId?.let(::add)
-                        screenshotStatus.detailText()?.let(::add)
-                        exportDetail?.let(::add)
-                        if (savedToDownloads) add(Res.string.saved_to_downloads.getSync())
-                    }
-                    .joinToString(separator = " · ")
-                    .takeIf { it.isNotEmpty() },
-            uri = "gkd://page",
         )
 
     fun activity(text: String? = null) =

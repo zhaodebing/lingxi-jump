@@ -17,7 +17,7 @@ fun GkShareLogDialog(
     onDismiss: () -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
-    onUpload: () -> Unit,
+    onUpload: (() -> Unit)? = null,
 ) {
     GkDialog(onDismissRequest = onDismiss) {
         Card(
@@ -35,7 +35,7 @@ fun GkShareLogDialog(
             )
             Text(
                 text = stringResource(Res.string.upload_generate_link),
-                modifier = Modifier.clickable(onClick = onUpload).then(modifier),
+                modifier = Modifier.clickable(enabled = onUpload != null) { onUpload?.invoke() }.then(modifier),
             )
         }
     }

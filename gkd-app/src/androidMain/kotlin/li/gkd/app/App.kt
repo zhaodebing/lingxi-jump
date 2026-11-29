@@ -53,9 +53,7 @@ import li.gkd.app.priv.PrivilegeOwnerLifecycle
 import li.gkd.app.priv.gkdPrivilegeUiConfig
 import li.gkd.app.priv.initPrivilege
 import li.gkd.app.priv.requestPrivilegeRecovery
-import li.gkd.app.service.clearDebugSubscription
 import li.gkd.app.settings.syncSystemLanguage
-import li.gkd.app.snapshot.initVolumeSnapshotTrigger
 import li.gkd.app.subscription.SubscriptionDefaults
 import li.gkd.app.subscription.SubscriptionRepository
 import li.gkd.app.util.AndroidStorage
@@ -309,7 +307,6 @@ class App : Application() {
         NotificationChannels.initialize()
         PackageAppCatalog.initialize()
         initMatchingRuleObservers()
-        initVolumeSnapshotTrigger()
         initScreenEvents()
         initPrivilege()
         appScope.launchLogged(Dispatchers.IO) {
@@ -318,7 +315,6 @@ class App : Application() {
         requestPrivilegeRecovery()
         appScope.launchLogged(Dispatchers.IO) {
             SubscriptionRepository.initialize(SubscriptionDefaults.fromResources())
-            clearDebugSubscription()
         }
         RuntimeStateSynchronizer.requestSync()
     }

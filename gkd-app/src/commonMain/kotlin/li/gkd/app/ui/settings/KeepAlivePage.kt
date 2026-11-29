@@ -174,6 +174,15 @@ fun KeepAlivePage() {
                 "状态悬浮窗",
                 store.enableStatusOverlay,
             ) { vm.requestStatusOverlayEnabled(it) }
+            LxDivider()
+            // 隐藏后台卡片：字段和 MainActivity 的任务控制本来就有，只是界面上没露出来
+            LxSwitchRow(
+                "后台隐藏",
+                store.excludeFromRecents,
+                subtitle = "在「最近任务」隐藏卡片。建议先加锁后台再隐藏。",
+            ) { on ->
+                SettingsRepository.updateSettings { it.copy(excludeFromRecents = on) }
+            }
         }
 
         LxGroup("系统设置") {

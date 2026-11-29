@@ -117,7 +117,19 @@ class ActionLogViewModel(
     val pagingDataFlow =
         filterAppIds
             .flatMapLatest { appIds ->
-                Pager(PagingConfig(pageSize = 100)) {
+                // 首屏少取一点：100 条一屏用不上，翻页会继续加载，
+                // 但首次组合的条目数是实打实的一帧成本
+                // enablePlaceholders=false 是关键：
+                // 开着占位符时 items.itemCount = 数据库里的总条数，而 GkLogTimeline 会
+                // for (index in 0 until items.itemCount) 逐条 peek —— 记录越多，这个循环越长，
+                // 每次重组都要跑一遍。清空记录后就不卡，正是这个 O(总条数) 的循环。
+                Pager(
+                        PagingConfig(
+                            pageSize = 60,
+                            initialLoadSize = 60,
+                            enablePlaceholders = false,
+                        ),
+                    ) {
                         Db.actionLogDao.pagingSource(
                             route.subsId,
                             route.appId?.let(::listOf) ?: appIds.toList(),
@@ -128,19 +140,29 @@ class ActionLogViewModel(
             .cachedIn(scope)
             .combine(SubscriptionRepository.snapshotFlow) { pagingData, snapshot ->
                 val subsMap = snapshot.value?.subscriptions.orEmpty()
+                // 索引化：订阅里有上千个应用，逐行 find 会让一页 60 行做几万次比较。
+                // 这里按订阅缓存两张表，查一次建一次，之后都是 O(1)。
+                val appIndex =
+                    HashMap<Long, Map<String, RawSubscription.RawApp>>()
+                val globalGroupIndex =
+                    HashMap<Long, Map<Int, RawSubscription.RawGroupProps>>()
                 pagingData.map { actionLog ->
                     val subscription = subsMap[actionLog.subsId]
                     val group =
                         if (actionLog.groupType == RuleGroupType.App) {
-                            subscription
-                                ?.apps
-                                ?.find { app -> app.id == actionLog.appId }
+                            val apps =
+                                appIndex.getOrPut(actionLog.subsId) {
+                                    subscription?.apps?.associateBy { it.id }.orEmpty()
+                                }
+                            apps[actionLog.appId]
                                 ?.groups
                                 ?.find { group -> group.key == actionLog.groupKey }
                         } else {
-                            subscription?.globalGroups?.find { group ->
-                                group.key == actionLog.groupKey
-                            }
+                            val groups =
+                                globalGroupIndex.getOrPut(actionLog.subsId) {
+                                    subscription?.globalGroups?.associateBy { it.key }.orEmpty()
+                                }
+                            groups[actionLog.groupKey]
                         }
                     val rule =
                         group?.rules?.run {

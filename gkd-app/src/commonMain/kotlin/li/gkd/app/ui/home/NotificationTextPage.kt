@@ -167,7 +167,6 @@ fun NotificationTextPage() {
                 if (titleEnabled) renderPreview(title) else META.appName,
                 if (subtitleEnabled) renderPreview(text) else defaultText,
             )
-            NotificationTemplateVariables()
             GkPageBottomSpace()
         }
     }
@@ -179,11 +178,6 @@ private fun NotificationTextPreview(title: String, text: String) {
         Text(
             stringResource(Res.string.notification_text_preview),
             style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-            stringResource(Res.string.notification_text_preview_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     Surface(
@@ -206,36 +200,3 @@ private fun NotificationTextPreview(title: String, text: String) {
     }
 }
 
-@Composable
-private fun NotificationTemplateVariables() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                stringResource(Res.string.notification_template_variables),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                stringResource(Res.string.notification_template_variables_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            GkTemplateVariableRow(
-                $$"${i}",
-                stringResource(Res.string.notification_variable_global_rules),
-            )
-            GkTemplateVariableRow($$"${k}", stringResource(Res.string.notification_variable_apps))
-            GkTemplateVariableRow(
-                $$"${u}",
-                stringResource(Res.string.notification_variable_app_rules),
-            )
-            GkTemplateVariableRow(
-                $$"${n}",
-                stringResource(Res.string.notification_variable_triggers),
-            )
-        }
-    }
-}

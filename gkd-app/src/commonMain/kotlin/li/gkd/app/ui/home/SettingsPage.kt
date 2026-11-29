@@ -26,10 +26,7 @@ import li.gkd.app.META
 import li.gkd.app.settings.SettingsRepository
 import li.gkd.app.ui.MainViewModel
 import li.gkd.app.ui.navigation.AboutRoute
-import li.gkd.app.ui.navigation.CrashReportRoute
-import li.gkd.app.ui.navigation.InterfaceSettingsRoute
 import li.gkd.app.ui.navigation.NotificationTextRoute
-import li.gkd.app.ui.navigation.TouchOptimizationRoute
 import li.gkd.app.ui.navigation.WorkModeRoute
 
 @Composable
@@ -79,23 +76,11 @@ fun settingsPage(
                         LxRow("工作模式", modeText, accent = !store.useA11y, chevron = true) {
                             mainVm.navigator.navigate(WorkModeRoute)
                         }
-                        LxDivider()
-                        LxRow("触摸优化", "", chevron = true) {
-                            mainVm.navigator.navigate(TouchOptimizationRoute)
-                        }
                     }
 
                     LxGroup("其他") {
                         LxRow("通知文案", "", chevron = true) {
                             mainVm.navigator.navigate(NotificationTextRoute)
-                        }
-                        LxDivider()
-                        LxRow("界面", "语言", chevron = true) {
-                            mainVm.navigator.navigate(InterfaceSettingsRoute)
-                        }
-                        LxDivider()
-                        LxRow("崩溃记录", "", chevron = true) {
-                            mainVm.navigator.navigate(CrashReportRoute)
                         }
                         LxDivider()
                         LxRow("关于", "v${META.versionName}", chevron = true) {

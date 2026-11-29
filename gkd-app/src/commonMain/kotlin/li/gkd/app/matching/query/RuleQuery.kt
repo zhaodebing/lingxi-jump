@@ -5,7 +5,6 @@ import li.gkd.app.matching.MatchWork
 import li.gkd.app.matching.diagnostics.MatchStage
 import li.gkd.app.model.ActionResult
 import li.gkd.app.rule.AppRule
-import li.gkd.app.keyword.KeywordRules
 import li.gkd.app.rule.ResolvedRule
 import li.gkd.app.rule.RuleDelayKind
 import li.gkd.app.rule.RuleStatus
@@ -139,8 +138,6 @@ suspend fun <N : Any> queryRules(
         // The host commits counters only while holding its activity-state lock.
         if (result.result) {
             completed(rule, target, result)
-            // 灵犀喂养点成功 = 这一屏已经处理完了，本轮不再让后续规则补刀
-            if (rule.subsItem.id == KeywordRules.SUBS_ID) return
         }
         work.ensureCurrent()
     }

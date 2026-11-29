@@ -3,7 +3,6 @@ package li.gkd.app.priv
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.IAccessibilityServiceClient
 import android.app.AppOpsManager
-import android.app.AppOpsManagerHidden
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -326,6 +325,8 @@ private constructor(
     }
 
     private fun setAllowSelfMode(code: Int) {
+        // 反射取不到（这版系统没有这个概念）就跳过，别拿 -1 去问系统
+        if (code <= 0) return
         val mode = appOpsService.value.checkOperation(code, Process.myUid(), META.appId)
         if (mode != AppOpsManager.MODE_ALLOWED) {
             appOpsService.value.setMode(
@@ -338,16 +339,16 @@ private constructor(
     }
 
     private fun allowAllSelfMode() {
-        setAllowSelfMode(AppOpsManagerHidden.OP_POST_NOTIFICATION)
-        setAllowSelfMode(AppOpsManagerHidden.OP_SYSTEM_ALERT_WINDOW)
+        setAllowSelfMode(li.gkd.app.permission.AppOpsCompat.intOp("OP_POST_NOTIFICATION"))
+        setAllowSelfMode(li.gkd.app.permission.AppOpsCompat.intOp("OP_SYSTEM_ALERT_WINDOW"))
         if (AndroidTarget.Q) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_ACCESS_ACCESSIBILITY)
+            setAllowSelfMode(li.gkd.app.permission.AppOpsCompat.intOp("OP_ACCESS_ACCESSIBILITY"))
         }
         if (AndroidTarget.TIRAMISU) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_ACCESS_RESTRICTED_SETTINGS)
+            setAllowSelfMode(li.gkd.app.permission.AppOpsCompat.intOp("OP_ACCESS_RESTRICTED_SETTINGS"))
         }
         if (AndroidTarget.UPSIDE_DOWN_CAKE) {
-            setAllowSelfMode(AppOpsManagerHidden.OP_FOREGROUND_SERVICE_SPECIAL_USE)
+            setAllowSelfMode(li.gkd.app.permission.AppOpsCompat.intOp("OP_FOREGROUND_SERVICE_SPECIAL_USE"))
         }
     }
 

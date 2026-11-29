@@ -1,5 +1,6 @@
 package li.gkd.app.matching.action
 
+import li.gkd.app.data.publicBounds
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
@@ -9,6 +10,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import li.gkd.app.data.calc
+import li.gkd.app.matching.SkipDispatcher
 import li.gkd.app.matching.diagnostics.MatchActionOperation
 import li.gkd.app.matching.diagnostics.MatchActionTarget
 import li.gkd.app.matching.diagnostics.MatchStage
@@ -16,7 +18,6 @@ import li.gkd.app.matching.diagnostics.diagnosticText
 import li.gkd.app.matching.diagnostics.observeActionOperation
 import li.gkd.app.model.ActionResult
 import li.gkd.app.priv.privilegeContextFlow
-import li.gkd.app.priv.toHidden
 import li.gkd.app.service.A11yService
 import li.gkd.app.service.TrackService
 import li.gkd.app.settings.SettingsRepository
@@ -28,40 +29,57 @@ import li.gkd.app.util.ScreenUtils
 private fun a11yGestureFallback(): A11yService? =
     if (SettingsRepository.settings.value.useA11y) A11yService.instance else null
 
+/**
+ * 所有动作的最后一步。
+ *
+ * 真正执行动作只有一处：[SkipDispatcher]。这一层只负责"把节点翻译成点击"，
+ * 跨通道去重（别条通道正在点/刚点过同一个点）在里面，同一个来源连点一律放行。
+ */
 sealed class ActionPerformer(val action: String) {
+    /**
+     * 是否算一次"这个页面的处理"。
+     * `none` 不碰屏幕（只记账），进入门禁只会平白挡住另一条通道，所以不参与。
+     */
+    open val claimsPage: Boolean = true
+
     suspend fun perform(
         node: AccessibilityNodeInfo,
         locationProps: RawSubscription.LocationProps,
         captureInputs: Boolean = false,
-    ): ActionResult =
-        try {
-            currentCoroutineContext()[MatchActionOperation]?.let { context ->
-                val bounds = Rect()
-                node.getBoundsInScreen(bounds)
-                context.diagnostics.record(
-                    context.operation.runId,
-                    MatchStage.Action,
-                    "action_target",
-                    rule = context.operation.rule,
-                    sessionId = context.operation.sessionId,
-                    actionTarget =
-                        MatchActionTarget(
-                            node.windowId,
-                            node.packageName?.toString(),
-                            node.viewIdResourceName,
-                            bounds.left,
-                            bounds.top,
-                            bounds.right,
-                            bounds.bottom,
-                            node.isVisibleToUser,
-                            text = node.text.diagnosticText(),
-                        ),
-                )
+        source: String = SkipDispatcher.SOURCE_RULE,
+    ): ActionResult {
+        return try {
+            val target = SkipDispatcher.targetOf(node, source)
+            // 另一条通道刚点过这个应用，而规则手里的还是点击前那棵树：
+            // 广告被关掉后同一个节点可能已经指向别的东西（腾讯视频：原来的「跳过」
+            // 位置变成了「学习时刻」）。refresh() 拿最新树核对一次，没了就放弃。
+            // 注意：只看"别的通道"，同一通道（其他规则/多步动作）不受影响。
+            if (SkipDispatcher.handledByOther(target.appId, source) && !node.isStillLive()) {
+                ActionResult(action, false, blockedByOther = true)
+            } else {
+                recordTargetDiagnostics(node)
+                if (!claimsPage) {
+                    performAction(node, locationProps, captureInputs)
+                } else {
+                    var executed: ActionResult? = null
+                    val outcome =
+                        SkipDispatcher.dispatch(target) {
+                            val result = performAction(node, locationProps, captureInputs)
+                            executed = result
+                            result.result
+                        }
+                    when (outcome) {
+                        SkipDispatcher.Result.Blocked -> ActionResult(action, false, blockedByOther = true)
+                        SkipDispatcher.Result.Failed -> ActionResult(action, false)
+                        SkipDispatcher.Result.Dispatched ->
+                            executed ?: ActionResult(action, false)
+                    }
+                }
             }
-            performAction(node, locationProps, captureInputs)
         } catch (error: PositionCalculationException) {
             ActionResult(action, false, coordinateError = error.error)
         }
+    }
 
     protected abstract suspend fun performAction(
         node: AccessibilityNodeInfo,
@@ -69,21 +87,41 @@ sealed class ActionPerformer(val action: String) {
         captureInputs: Boolean,
     ): ActionResult
 
+    private fun AccessibilityNodeInfo.isStillLive(): Boolean =
+        runCatching { refresh() && isVisibleToUser }.getOrDefault(false)
+
+    private suspend fun recordTargetDiagnostics(node: AccessibilityNodeInfo) {
+        currentCoroutineContext()[MatchActionOperation]?.let { context ->
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            context.diagnostics.record(
+                context.operation.runId,
+                MatchStage.Action,
+                "action_target",
+                rule = context.operation.rule,
+                sessionId = context.operation.sessionId,
+                actionTarget =
+                    MatchActionTarget(
+                        node.windowId,
+                        node.packageName?.toString(),
+                        node.viewIdResourceName,
+                        bounds.left,
+                        bounds.top,
+                        bounds.right,
+                        bounds.bottom,
+                        node.isVisibleToUser,
+                        text = node.text.diagnosticText(),
+                    ),
+            )
+        }
+    }
+
     data object ClickNode : ActionPerformer("clickNode") {
         override suspend fun performAction(
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
-        ): ActionResult {
-            TrackService.addA11yNodePosition(node)
-            return ActionResult(
-                action = action,
-                result =
-                    observeActionOperation("AccessibilityNodeInfo.performAction:CLICK") {
-                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    },
-            )
-        }
+        ): ActionResult = clickNodeRaw(node, action)
     }
 
     data object ClickCenter : ActionPerformer("clickCenter") {
@@ -91,39 +129,7 @@ sealed class ActionPerformer(val action: String) {
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
-        ): ActionResult {
-            val position = calculateActionPosition(node, locationProps, captureInputs)
-            val (x, y) = position
-            coordinateBoundsFailure(action, position, "position")?.let {
-                return it
-            }
-            TrackService.addXyPosition(x, y)
-            val durationMillis = ViewConfiguration.getTapTimeout().toLong()
-            return ActionResult(
-                action = action,
-                result =
-                    privilegeContextFlow.value?.let { privilege ->
-                        observeActionOperation("PrivilegedTap") {
-                            privilege.tap(x, y, durationMillis)
-                        }
-                    }
-                        ?: run {
-                            val service = a11yGestureFallback() ?: return@run false
-                            val gestureDescription = GestureDescription.Builder()
-                            val path = Path()
-                            path.moveTo(x, y)
-                            gestureDescription.addStroke(
-                                GestureDescription.StrokeDescription(
-                                    path,
-                                    0,
-                                    durationMillis,
-                                ),
-                            )
-                            service.awaitGesture(gestureDescription.build())
-                        },
-                position = x to y,
-            )
-        }
+        ): ActionResult = clickCenterRaw(node, locationProps, captureInputs, action)
     }
 
     data object Click : ActionPerformer("click") {
@@ -132,13 +138,14 @@ sealed class ActionPerformer(val action: String) {
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
         ): ActionResult {
+            // 两次尝试要算同一次动作：都走同一个抢占，不能让第二次再去抢一遍页面
             if (node.isClickable) {
-                val result = ClickNode.perform(node, locationProps, captureInputs)
+                val result = clickNodeRaw(node, action)
                 if (result.result) {
                     return result
                 }
             }
-            return ClickCenter.perform(node, locationProps, captureInputs)
+            return clickCenterRaw(node, locationProps, captureInputs, action)
         }
     }
 
@@ -147,21 +154,7 @@ sealed class ActionPerformer(val action: String) {
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
-        ): ActionResult {
-            TrackService.addA11yNodePosition(node)
-            return ActionResult(
-                action = action,
-                result =
-                    observeActionOperation("AccessibilityNodeInfo.performAction:LONG_CLICK") {
-                            node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
-                        }
-                        .apply {
-                            if (this) {
-                                delay(LongClickCenter.LONG_DURATION.milliseconds)
-                            }
-                        },
-            )
-        }
+        ): ActionResult = longClickNodeRaw(node, action)
     }
 
     data object LongClickCenter : ActionPerformer("longClickCenter") {
@@ -171,25 +164,7 @@ sealed class ActionPerformer(val action: String) {
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
-        ): ActionResult {
-            val position = calculateActionPosition(node, locationProps, captureInputs)
-            val (x, y) = position
-            // 某些系统的 ViewConfiguration.getLongPressTimeout() 返回 300 , 这将导致触发普通的 click 事件
-            coordinateBoundsFailure(action, position, "position")?.let {
-                return it
-            }
-            TrackService.addXyPosition(x, y)
-            return ActionResult(
-                action = action,
-                result =
-                    privilegeContextFlow.value?.let { privilege ->
-                        observeActionOperation("PrivilegedLongPress") {
-                            privilege.tap(x, y, LONG_DURATION)
-                        }
-                    } ?: (a11yGestureFallback()?.awaitSwipe(x, y, x, y, LONG_DURATION) == true),
-                position = x to y,
-            )
-        }
+        ): ActionResult = longClickCenterRaw(node, locationProps, captureInputs, action)
     }
 
     data object LongClick : ActionPerformer("longClick") {
@@ -199,12 +174,12 @@ sealed class ActionPerformer(val action: String) {
             captureInputs: Boolean,
         ): ActionResult {
             if (node.isLongClickable) {
-                val result = LongClickNode.perform(node, locationProps, captureInputs)
+                val result = longClickNodeRaw(node, action)
                 if (result.result) {
                     return result
                 }
             }
-            return LongClickCenter.perform(node, locationProps, captureInputs)
+            return longClickCenterRaw(node, locationProps, captureInputs, action)
         }
     }
 
@@ -222,6 +197,8 @@ sealed class ActionPerformer(val action: String) {
     }
 
     data object None : ActionPerformer("none") {
+        override val claimsPage = false
+
         override suspend fun performAction(
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
@@ -240,7 +217,7 @@ sealed class ActionPerformer(val action: String) {
             locationProps: RawSubscription.LocationProps,
             captureInputs: Boolean,
         ): ActionResult {
-            val rect = node.toHidden.boundsInScreen
+            val rect = node.publicBounds()
             val swipeArg =
                 locationProps.swipeArg
                     ?: return ActionResult(
@@ -313,12 +290,107 @@ sealed class ActionPerformer(val action: String) {
     }
 }
 
+// ---------------------------------------------------------------- 原始动作
+// 这些是"发出一次点击"，不是"决定要不要点"。抢占与落点判定都在 SkipDispatcher 里。
+
+private suspend fun clickNodeRaw(node: AccessibilityNodeInfo, action: String): ActionResult {
+    TrackService.addA11yNodePosition(node)
+    return ActionResult(
+        action = action,
+        result =
+            observeActionOperation("AccessibilityNodeInfo.performAction:CLICK") {
+                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            },
+    )
+}
+
+private suspend fun clickCenterRaw(
+    node: AccessibilityNodeInfo,
+    locationProps: RawSubscription.LocationProps,
+    captureInputs: Boolean,
+    action: String,
+): ActionResult {
+    val position = calculateActionPosition(node, locationProps, captureInputs)
+    val (x, y) = position
+    coordinateBoundsFailure(action, position, "position")?.let {
+        return it
+    }
+    TrackService.addXyPosition(x, y)
+    val durationMillis = ViewConfiguration.getTapTimeout().toLong()
+    return ActionResult(
+        action = action,
+        result =
+            privilegeContextFlow.value?.let { privilege ->
+                observeActionOperation("PrivilegedTap") {
+                    privilege.tap(x, y, durationMillis)
+                }
+            }
+                ?: run {
+                    val service = a11yGestureFallback() ?: return@run false
+                    val gestureDescription = GestureDescription.Builder()
+                    val path = Path()
+                    path.moveTo(x, y)
+                    gestureDescription.addStroke(
+                        GestureDescription.StrokeDescription(
+                            path,
+                            0,
+                            durationMillis,
+                        ),
+                    )
+                    service.awaitGesture(gestureDescription.build())
+                },
+        position = x to y,
+    )
+}
+
+private suspend fun longClickNodeRaw(node: AccessibilityNodeInfo, action: String): ActionResult {
+    TrackService.addA11yNodePosition(node)
+    return ActionResult(
+        action = action,
+        result =
+            observeActionOperation("AccessibilityNodeInfo.performAction:LONG_CLICK") {
+                    node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                }
+                .apply {
+                    if (this) {
+                        delay(ActionPerformer.LongClickCenter.LONG_DURATION.milliseconds)
+                    }
+                },
+    )
+}
+
+private suspend fun longClickCenterRaw(
+    node: AccessibilityNodeInfo,
+    locationProps: RawSubscription.LocationProps,
+    captureInputs: Boolean,
+    action: String,
+): ActionResult {
+    val position = calculateActionPosition(node, locationProps, captureInputs)
+    val (x, y) = position
+    // 某些系统的 ViewConfiguration.getLongPressTimeout() 返回 300 , 这将导致触发普通的 click 事件
+    coordinateBoundsFailure(action, position, "position")?.let {
+        return it
+    }
+    TrackService.addXyPosition(x, y)
+    return ActionResult(
+        action = action,
+        result =
+            privilegeContextFlow.value?.let { privilege ->
+                observeActionOperation("PrivilegedLongPress") {
+                    privilege.tap(x, y, ActionPerformer.LongClickCenter.LONG_DURATION)
+                }
+            } ?: (a11yGestureFallback()
+                ?.awaitSwipe(x, y, x, y, ActionPerformer.LongClickCenter.LONG_DURATION) == true),
+        position = x to y,
+    )
+}
+
 private fun calculateActionPosition(
     node: AccessibilityNodeInfo,
     locationProps: RawSubscription.LocationProps,
     captureInputs: Boolean,
 ): Pair<Float, Float> {
-    val rect = node.toHidden.boundsInScreen
+    val rect = node.publicBounds()
     return locationProps.position?.calc(rect, captureInputs = captureInputs)
         ?: (((rect.right + rect.left) / 2f) to ((rect.bottom + rect.top) / 2f))
 }

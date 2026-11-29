@@ -294,7 +294,7 @@ fun subsManagePage(
     ) { contentPadding ->
         val reorderableLazyColumnState =
             rememberReorderableLazyListState(lazyListState) { from, to ->
-                // 列表前面有「录制一条规则」和「灵犀喂养」两张卡，订阅项从 HEADER_ITEM_COUNT 开始
+                // 列表前面有一张「灵犀喂养」入口卡，订阅项从 HEADER_ITEM_COUNT 开始
                 val fromIndex = from.index - HEADER_ITEM_COUNT
                 val toIndex = to.index - HEADER_ITEM_COUNT
                 if (fromIndex >= 0 && toIndex >= 0) {
@@ -326,16 +326,9 @@ fun subsManagePage(
                             }
                         }
                     }
-                    item("keyword-entry") {
-                        val keywordSettings by
-                            SettingsRepository.keywordSettings.collectAsStateWithLifecycle()
-                        KeywordSubsCard(
-                            settings = keywordSettings,
-                            onOpen = { mainVm.navigator.navigate(KeywordRoute) },
-                            onCheckedChange = { on ->
-                                SettingsRepository.updateKeywordSettings { it.copy(enabled = on) }
-                            },
-                        )
+                    // 灵犀喂养入口（独立引擎，不占用订阅列表的位置）
+                    item("keyword-card") {
+                        KeywordSubsCard(onOpen = { mainVm.navigator.navigate(KeywordRoute) })
                     }
                     itemsIndexed(orderSubItems, { _, subItem -> subItem.id }) { index, subItem ->
                         // Keep the initial gesture alive after it enters selection mode.
@@ -432,4 +425,4 @@ fun subsManagePage(
 }
 
 /** 订阅列表前面固定有几张非订阅卡片（录制入口 + 灵犀喂养） */
-private const val HEADER_ITEM_COUNT = 2
+private const val HEADER_ITEM_COUNT = 1

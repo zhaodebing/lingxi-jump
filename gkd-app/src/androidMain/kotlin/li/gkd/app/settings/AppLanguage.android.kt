@@ -1,8 +1,16 @@
+/*
+ * 灵犀跳跃 —— 基于 gkd-kit/gkd 修改 (GPL-3.0-only)
+ *
+ * 语言：固定简体中文。
+ *
+ * 2026-11-29 精简：不再跟随系统语言、也不再提供切换入口。
+ * 原来的实现要读系统 LocaleManager、写迁移标记、处理旧偏好迁移，
+ * 还有两条分支会在启动时反复改 Resources 配置 —— 全部去掉。
+ */
 package li.gkd.app.settings
 
 import android.app.LocaleManager
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
@@ -14,57 +22,31 @@ import li.gkd.app.notif.NotificationChannels
 import li.gkd.app.notif.NotificationDispatcher
 import priv.kit.ui.PrivilegeUi
 
-/** System settings can change while the application process is stopped. */
-fun syncSystemLanguage() {
-    if (Build.VERSION.SDK_INT >= 33) {
-        val locales = app.getSystemService(LocaleManager::class.java).applicationLocales
-        val languageTag = if (locales.isEmpty) null else locales[0].language
-        // This is installation metadata, not a preference: it must not travel with backups.
-        val migrationMarker = app.noBackupFilesDir.resolve("app-language-synced")
-        if (!migrationMarker.exists()) {
-            val storedLanguage = SettingsRepository.settings.value.languageTag
-            if (languageTag == null && storedLanguage != null) {
-                applyAppLanguage(storedLanguage)
-                migrationMarker.createNewFile()
-                return
-            }
-            migrationMarker.createNewFile()
-        }
-        if (SettingsRepository.settings.value.languageTag != languageTag) {
-            SettingsRepository.updateSettings { it.copy(languageTag = languageTag) }
-            return
-        }
-    }
-    applyAppLanguage(SettingsRepository.settings.value.languageTag)
-}
+private val FIXED_LOCALE = Locale.SIMPLIFIED_CHINESE
+
+/** 启动时调用，固定中文。保留函数名以免改动调用点。 */
+fun syncSystemLanguage() = applyAppLanguage(null)
 
 actual fun applyAppLanguage(languageTag: String?) {
-    appScope.launch(Dispatchers.Main.immediate) {
-        val locale =
-            if (languageTag != null) {
-                Locale.forLanguageTag(languageTag)
-            } else {
-                val systemLocales = Resources.getSystem().configuration.locales
-                (0 until systemLocales.size())
-                    .asSequence()
-                    .map { systemLocales[it] }
-                    .firstOrNull { it.language == "zh" || it.language == "en" } ?: Locale.ENGLISH
-            }
+    appScope.launch(Dispatchers.Default) {
         if (Build.VERSION.SDK_INT >= 33) {
-            val manager = app.getSystemService(LocaleManager::class.java)
-            val current = manager.applicationLocales
-            val currentTag = if (current.isEmpty) null else current[0].language
-            if (currentTag != languageTag) {
-                manager.applicationLocales = LocaleList.forLanguageTags(languageTag.orEmpty())
+            runCatching {
+                val manager = app.getSystemService(LocaleManager::class.java)
+                manager.applicationLocales = LocaleList.forLanguageTags("zh-CN")
             }
         } else {
-            val config = Configuration(app.resources.configuration).apply { setLocale(locale) }
-            @Suppress("DEPRECATION")
-            app.resources.updateConfiguration(config, app.resources.displayMetrics)
+            runCatching {
+                val config =
+                    Configuration(app.resources.configuration).apply {
+                        setLocale(FIXED_LOCALE)
+                    }
+                @Suppress("DEPRECATION")
+                app.resources.updateConfiguration(config, app.resources.displayMetrics)
+            }
         }
-        val changed = AppLanguage.locale.value != locale
-        AppLanguage.applyLocale(locale)
-        PrivilegeUi.setLocale(locale)
+        val changed = AppLanguage.locale.value != FIXED_LOCALE
+        AppLanguage.applyLocale(FIXED_LOCALE)
+        PrivilegeUi.setLocale(FIXED_LOCALE)
         if (changed) {
             NotificationChannels.initialize()
             NotificationDispatcher.refreshForegroundLanguages()

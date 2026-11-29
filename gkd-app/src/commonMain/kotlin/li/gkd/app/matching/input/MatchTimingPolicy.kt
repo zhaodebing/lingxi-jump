@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MatchTimingPolicy(
-    // 灵犀跳跃：两帧（60Hz）就够合并一次布局的连发事件，上游默认 100ms 太保守
-    val contentMergeMillis: Long = 32,
+    // 内容变化事件的合流窗口（稳态）。开屏那几秒会自动缩短到 32ms，见 MatchInputs.acceptEvent
+    val contentMergeMillis: Long = 100,
     val foregroundRetryMillis: Long = 100,
     val foregroundWaitMillis: Long = 3000,
     val rootWaitMillis: Long = 500,

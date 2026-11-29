@@ -70,8 +70,7 @@ class AppNavigator(private val scope: CoroutineScope) {
 
     fun openPage(link: GkdLink.Page) {
         val section = link.section.takeIf { link.route == AdvancedPageRoute }
-        val route =
-            if (section == AdvancedSection.SnapshotButton) SnapshotSettingsRoute else link.route
+        val route = link.route
         if (link.route == MatchDebugRoute || section != null) {
             scope.launch {
                 val index = backStack.indexOfLast { it.route == route }

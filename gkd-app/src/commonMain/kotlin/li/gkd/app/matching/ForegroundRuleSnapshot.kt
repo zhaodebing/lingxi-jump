@@ -1,6 +1,5 @@
 package li.gkd.app.matching
 
-import li.gkd.app.keyword.KeywordRules
 import li.gkd.app.rule.ResolvedRule
 import li.gkd.app.rule.RuleStatus
 import li.gkd.app.rule.RuleSummary
@@ -47,25 +46,13 @@ class ForegroundRuleSnapshot(
     val activePriority: Boolean
         get() = hasPriorityRule && currentRules.any { it.isPriority() }
 
-    /** 排序结果缓存：快照按事件创建，但 priorityRules 可能被访问多次，不能每次重排 */
-    private val priorityRulesCache: List<ResolvedRule> by lazy {
-            if (currentRules.size <= 1) return@lazy currentRules
-            val anyFast = currentRules.any { it.hasFastLiteral }
-            if (!hasPriorityRule && !anyFast) return@lazy currentRules
-            // 灵犀：priority 规则仍然最优先（订阅作者明确要求的）；
-            // 其次是灵犀喂养（字面量 + 保守判定，通常是这一屏最先能判定的那条），
-            // 最后按"带字面量（vid/id/text）"排前面——这类规则走快查，1~2 次 IPC 就能判定。
-            currentRules.sortedWith(
-                compareBy(
-                    { if (it.isPriority()) 0 else 1 },
-                    { if (it.subsItem.id == KeywordRules.SUBS_ID) 0 else 1 },
-                    { if (it.hasFastLiteral) 0 else 1 },
-                ),
-            )
-    }
-
     val priorityRules: List<ResolvedRule>
-        get() = priorityRulesCache
+        get() =
+            if (hasPriorityRule) {
+                currentRules.sortedBy { if (it.isPriority()) 0 else 1 }
+            } else {
+                currentRules
+            }
 
     val skipMatch: Boolean
         get() {

@@ -97,17 +97,17 @@ abstract class A11yService : AccessibilityService(), AndroidAutomationSession {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // 灵犀喂养：用户一碰屏幕、或开始滚动，本次启动就不再自动点击（防误触的时机信号）
-        // 录制规则：只在录制窗口内工作，平时是一次静态比较
-        // 灵犀喂养：手指按住时不动手（9.00 的做法），抬起即可恢复
-        when (event?.eventType) {
-            AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ->
-                runCatching { li.gkd.app.matching.guard.KeywordGuard.noteInteraction() }
-
-            AccessibilityEvent.TYPE_TOUCH_INTERACTION_END ->
-                runCatching { li.gkd.app.matching.guard.KeywordGuard.noteInteractionEnd() }
-        }
         if (connected) matchHost.onA11yEvent(event)
+        // 灵犀喂养：独立引擎，不经过规则管线
+        if (event != null) {
+            when (event.eventType) {
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ->
+                    li.gkd.app.keyword.KeywordSkipEngine.noteTouchStart()
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_END ->
+                    li.gkd.app.keyword.KeywordSkipEngine.noteTouchEnd()
+                else -> li.gkd.app.keyword.KeywordSkipEngine.onA11yEvent(this, event)
+            }
+        }
     }
 
     private var tempShutdownFlag = false

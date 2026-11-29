@@ -417,6 +417,7 @@ fun GkAppListItem(
     icon: @Composable () -> Unit,
     name: @Composable () -> Unit,
     stats: GkRuleStatsData?,
+    keywordPolicy: String? = null,
     triggerSummary: TriggerSummary? = null,
     editWhiteListMode: Boolean,
     inWhiteList: Boolean,
@@ -475,9 +476,23 @@ fun GkAppListItem(
             verticalArrangement = Arrangement.Center,
         ) {
             name()
+            if (keywordPolicy != null && !editWhiteListMode) {
+                Text(
+                    text =
+                        when (keywordPolicy) {
+                            "keyword" -> "只用灵犀"
+                            "subscription" -> "只用订阅"
+                            "off" -> "已关闭"
+                            else -> keywordPolicy
+                        },
+                    fontSize = 11.sp,
+                    color = LxColor.Green,
+                    maxLines = 1,
+                )
+            }
             if (stats != null) {
                 Text(
-                    text = stats.description ?: appIdText.orEmpty(),
+                    text = stats.description,
                     fontSize = 11.sp,
                     color = LxColor.TextSub,
                     maxLines = 1,

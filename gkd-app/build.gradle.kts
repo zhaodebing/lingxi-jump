@@ -53,6 +53,12 @@ kotlin {
             resources.srcDir(
                 generateDesktopAppMeta.map { it.destinationFile.get().asFile.parentFile },
             )
+            dependencies {
+                // 只有桌面端的调试服务器用 ktor server，Android 已移除，dex 不再带它
+                api(libs.ktor.server.core)
+                api(libs.ktor.server.cio)
+                api(libs.ktor.server.content.negotiation)
+            }
         }
         commonMain.dependencies {
             api(libs.cmp.resources)
@@ -62,12 +68,7 @@ kotlin {
             api(libs.kotlinx.atomicfu)
             implementation(libs.expression)
             api(libs.androidx.paging.compose)
-            api(libs.coil.compose)
-            api(libs.coil.network)
             api(libs.ktor.client.okhttp)
-            api(libs.ktor.server.core)
-            api(libs.ktor.server.cio)
-            api(libs.ktor.server.content.negotiation)
             api(libs.ktor.client.content.negotiation)
             api(libs.ktor.serialization.kotlinx.json)
             api(libs.telephoto.zoomable)
@@ -101,7 +102,6 @@ kotlin {
             api(libs.lsposed.hiddenapibypass)
             api(libs.google.accompanist.drawablepainter)
             api(libs.androidx.splashscreen)
-            api(libs.coil.gif)
             api(libs.toaster)
             api(libs.permissions)
             api(libs.device)

@@ -57,14 +57,6 @@ fun AboutPage() {
                 mainVm.navigator.openWebPage(LINGXI_REPO)
             }
             LxDivider()
-            LxRow("检查更新", "GitHub Releases", chevron = true) {
-                mainVm.navigator.openWebPage(LINGXI_RELEASES)
-            }
-            LxDivider()
-            LxRow("问题反馈", "提 Issue", chevron = true) {
-                mainVm.navigator.openWebPage(LINGXI_ISSUES)
-            }
-            LxDivider()
             LxRow("开源许可", "GPL-3.0", chevron = true) { showLicense = true }
         }
 
@@ -87,6 +79,8 @@ fun AboutPage() {
                 mainVm.navigator.navigate(SupportRoute)
             }
         }
+
+        Spacer(Modifier.height(14.dp))
 
         Spacer(Modifier.height(14.dp))
 

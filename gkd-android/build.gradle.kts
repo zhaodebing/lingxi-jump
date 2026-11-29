@@ -21,12 +21,14 @@ plugins {
 android {
     namespace = "li.gkd.android"
     defaultConfig {
-        applicationId = "li.songe.gkd"
+        applicationId = "com.lingxi.jump"
         versionCode = rootProject.extra["gkdVersionCode"] as Int
         versionName = rootProject.extra["gkdVersionName"] as String
 
         androidResources {
-            localeFilters += listOf("zh", "en")
+            localeFilters += listOf("zh")
+            // 调试产物：Compose 热重载生成的源文件路径表，正式包里没有任何用处
+            ignoreAssetsPattern = "source-paths.txt:PublicSuffixDatabase.list"
         }
         ndk {
             // 灵犀跳跃：只发 arm64（手机），去掉模拟器用的 x86_64，APK 少一半
@@ -78,8 +80,10 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+    // 原生库不压缩、按页对齐 —— Android 15 起要求 16KB 页对齐，
+    // 压缩打包（useLegacyPackaging=true）会在安装时解压，既慢又不符合新要求。
     // https://priv-kit.pages.dev/zh/guide/getting-started#native-library-packaging
-    packaging.jniLibs.useLegacyPackaging = true
+    packaging.jniLibs.useLegacyPackaging = false
     packaging.resources.excludes +=
         setOf(
             "META-INF/**",
