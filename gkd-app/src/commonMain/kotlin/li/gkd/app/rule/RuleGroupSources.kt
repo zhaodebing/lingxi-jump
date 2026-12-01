@@ -12,6 +12,7 @@ import li.gkd.app.app.AppInfoRepository
 import li.gkd.app.app.applicationScope
 import li.gkd.app.app.launcherAppIdFlow
 import li.gkd.app.settings.SettingsRepository
+import li.gkd.app.keyword.KeywordSubscription
 import li.gkd.app.model.AppInfo
 import li.gkd.app.state.Loadable
 import li.gkd.app.subscription.RawSubscription
@@ -30,10 +31,24 @@ object RuleGroupSources {
     fun usedSubscriptions(
         items: List<SubsItem>,
         subscriptions: Map<Long, RawSubscription>,
-    ): List<UsedSubsEntry> = items.mapNotNull { item ->
-        subscriptions[item.id]
-            ?.takeIf { item.enable && it.hasRule }
-            ?.let { UsedSubsEntry(item, it) }
+    ): List<UsedSubsEntry> {
+        val list =
+            items.mapNotNull { item ->
+                subscriptions[item.id]
+                    ?.takeIf { item.enable && it.hasRule }
+                    ?.let { UsedSubsEntry(item, it) }
+            }.toMutableList()
+        // 内置订阅在数据库里没有条目，补一条虚拟的，否则会被上面的过滤丢掉
+        subscriptions[KeywordSubscription.ID]
+            ?.takeIf { it.hasRule }
+            ?.let { sub ->
+                list +=
+                    UsedSubsEntry(
+                        SubsItem(id = KeywordSubscription.ID, enable = true, order = Int.MAX_VALUE),
+                        sub,
+                    )
+            }
+        return list
     }
 
     fun observe(

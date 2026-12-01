@@ -83,7 +83,9 @@ suspend fun <N : Any> queryRules(
                     work.trace(MatchStage.Root, "node_package_unavailable", rule)
                     return
                 }
-        val matchesApp = rule.matchActivity(appId)
+        // 灵犀喂养（内置订阅）无条件适用：它没有数据库配置，走通用判定会被判成"不适用"
+        val keywordRule = rule.g.subsItem.id == li.gkd.app.keyword.KeywordSubscription.ID
+        val matchesApp = keywordRule || rule.matchActivity(appId)
         if (activity.topActivity.appId != appId || (!matchesApp && rule is AppRule)) {
             work.trace(MatchStage.Root, "foreground_conflict", rule)
             observed?.invoke(rule, "foreground_conflict", false, null)

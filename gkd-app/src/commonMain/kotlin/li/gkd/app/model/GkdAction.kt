@@ -20,14 +20,11 @@ data class ActionResult(
     val shell: Boolean = false,
     val position: Pair<Float, Float>? = null,
     val coordinateError: PositionError? = null,
-    /** 被另一条通道挡下（根本没点）：既不算失败，也不该消费规则的次数 */
-    val blockedByOther: Boolean = false,
 ) {
     val outcomeReason: String
         get() =
             when {
                 result -> "action_succeeded"
-                blockedByOther -> "blocked_by_other_channel"
                 coordinateError != null -> "coordinate_calculation_failed"
                 else -> "action_failed"
             }

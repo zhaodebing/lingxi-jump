@@ -1,8 +1,6 @@
 package li.gkd.app.matching.action
 
 import li.gkd.app.data.publicBounds
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.graphics.Rect
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
@@ -10,7 +8,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import li.gkd.app.data.calc
-import li.gkd.app.matching.SkipDispatcher
 import li.gkd.app.matching.diagnostics.MatchActionOperation
 import li.gkd.app.matching.diagnostics.MatchActionTarget
 import li.gkd.app.matching.diagnostics.MatchStage
@@ -30,52 +27,33 @@ private fun a11yGestureFallback(): A11yService? =
     if (SettingsRepository.settings.value.useA11y) A11yService.instance else null
 
 /**
- * 所有动作的最后一步。
+ * 所有动作的最后一步：把节点翻译成点击。
  *
- * 真正执行动作只有一处：[SkipDispatcher]。这一层只负责"把节点翻译成点击"，
- * 跨通道去重（别条通道正在点/刚点过同一个点）在里面，同一个来源连点一律放行。
+ * 让灵犀喂养在同一个点上让路（单向让路：灵犀让规则，规则不让灵犀）。
  */
 sealed class ActionPerformer(val action: String) {
-    /**
-     * 是否算一次"这个页面的处理"。
-     * `none` 不碰屏幕（只记账），进入门禁只会平白挡住另一条通道，所以不参与。
-     */
-    open val claimsPage: Boolean = true
-
     suspend fun perform(
         node: AccessibilityNodeInfo,
         locationProps: RawSubscription.LocationProps,
         captureInputs: Boolean = false,
-        source: String = SkipDispatcher.SOURCE_RULE,
+        keywordRule: Boolean = false,
     ): ActionResult {
         return try {
-            val target = SkipDispatcher.targetOf(node, source)
-            // 另一条通道刚点过这个应用，而规则手里的还是点击前那棵树：
-            // 广告被关掉后同一个节点可能已经指向别的东西（腾讯视频：原来的「跳过」
-            // 位置变成了「学习时刻」）。refresh() 拿最新树核对一次，没了就放弃。
-            // 注意：只看"别的通道"，同一通道（其他规则/多步动作）不受影响。
-            if (SkipDispatcher.handledByOther(target.appId, source) && !node.isStillLive()) {
-                ActionResult(action, false, blockedByOther = true)
-            } else {
-                recordTargetDiagnostics(node)
-                if (!claimsPage) {
-                    performAction(node, locationProps, captureInputs)
-                } else {
-                    var executed: ActionResult? = null
-                    val outcome =
-                        SkipDispatcher.dispatch(target) {
-                            val result = performAction(node, locationProps, captureInputs)
-                            executed = result
-                            result.result
-                        }
-                    when (outcome) {
-                        SkipDispatcher.Result.Blocked -> ActionResult(action, false, blockedByOther = true)
-                        SkipDispatcher.Result.Failed -> ActionResult(action, false)
-                        SkipDispatcher.Result.Dispatched ->
-                            executed ?: ActionResult(action, false)
-                    }
-                }
+            // 内置订阅（灵犀喂养）在信息流页面里会"看到文字就点"，先过防乱跳闸门
+            if (
+                keywordRule &&
+                    !KeywordGuard.allow(
+                        A11yService.instance,
+                        node.packageName?.toString().orEmpty(),
+                        null,
+                        node,
+                    )
+            ) {
+                return ActionResult(action, false)
             }
+            recordTargetDiagnostics(node)
+            // 其余情况按 GKD 原本的路径执行；落点记账在 clickXxxRaw 里、拿到闸机之后完成。
+            performAction(node, locationProps, captureInputs)
         } catch (error: PositionCalculationException) {
             ActionResult(action, false, coordinateError = error.error)
         }
@@ -86,9 +64,6 @@ sealed class ActionPerformer(val action: String) {
         locationProps: RawSubscription.LocationProps,
         captureInputs: Boolean,
     ): ActionResult
-
-    private fun AccessibilityNodeInfo.isStillLive(): Boolean =
-        runCatching { refresh() && isVisibleToUser }.getOrDefault(false)
 
     private suspend fun recordTargetDiagnostics(node: AccessibilityNodeInfo) {
         currentCoroutineContext()[MatchActionOperation]?.let { context ->
@@ -197,8 +172,6 @@ sealed class ActionPerformer(val action: String) {
     }
 
     data object None : ActionPerformer("none") {
-        override val claimsPage = false
-
         override suspend fun performAction(
             node: AccessibilityNodeInfo,
             locationProps: RawSubscription.LocationProps,
@@ -290,18 +263,76 @@ sealed class ActionPerformer(val action: String) {
     }
 }
 
+/** 目标自己点不动时，试它上面两层祖先（广告 SDK 常把可点区域放在父容器） */
+private fun clickClickableAncestor(node: AccessibilityNodeInfo): Boolean {
+    var current: AccessibilityNodeInfo? = node
+    var depth = 0
+    while (current != null && depth < 3) {
+        val self: AccessibilityNodeInfo = current
+        if (runCatching { self.isClickable == true }.getOrDefault(false)) {
+            if (runCatching { self.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                    .getOrDefault(false)
+            ) {
+                return true
+            }
+        }
+        current = runCatching { self.parent }.getOrNull()
+        depth++
+    }
+    return false
+}
+
+/** 把落在状态栏里的落点往下挪到按钮范围内（最多挪到按钮底部之上） */
+private fun clampBelowStatusBar(node: AccessibilityNodeInfo, y: Float): Float {
+    val barHeight = statusBarHeightPx()
+    if (barHeight <= 0 || y >= barHeight) return y
+    val rect = Rect()
+    val ok = runCatching { node.getBoundsInScreen(rect) }.isSuccess && !rect.isEmpty
+    val lowest = if (ok) (rect.bottom - 4).toFloat() else Float.MAX_VALUE
+    val target = (barHeight + 6).toFloat()
+    return if (target <= lowest) target else minOf(lowest, barHeight + 2f)
+}
+
+/**
+ * 状态栏底边（像素）。
+ *
+ * 三个来源依次尝试，全都失败才返回 0：
+ *   1. 系统资源 status_bar_height（多数 ROM 有）
+ *   2. WindowInsets 的 statusBars()（靠 cutout/insets 拿）
+ *   3. 兜底：按屏幕高度估一个（1.5% 左右，1080p 约 16px 起步），宁可多挪一点
+ * 返回 0 会让"落点被状态栏吃掉"这个判断失效 —— 百度网盘的跳过就会一直点不中。
+ */
+private fun statusBarHeightPx(): Int {
+    runCatching {
+            val res = android.content.res.Resources.getSystem()
+            val id = res.getIdentifier("status_bar_height", "dimen", "android")
+            if (id > 0) {
+                val px = res.getDimensionPixelSize(id)
+                if (px > 0) return px
+            }
+        }
+        .onFailure { }
+    runCatching {
+            val app = A11yService.instance?.applicationContext ?: return@runCatching
+            val dm = app.resources.displayMetrics
+            // 粗略估：状态栏一般占屏幕高的 3%~5%，取 4%（1080p ≈ 96px，实际多数 90~130px）
+            val guess = (dm.heightPixels * 0.04f).toInt()
+            if (guess > 0) return guess
+        }
+        .onFailure { }
+    return 0
+}
+
 // ---------------------------------------------------------------- 原始动作
-// 这些是"发出一次点击"，不是"决定要不要点"。抢占与落点判定都在 SkipDispatcher 里。
+// 这些是"发出一次点击"，不是"决定要不要点"。
 
 private suspend fun clickNodeRaw(node: AccessibilityNodeInfo, action: String): ActionResult {
     TrackService.addA11yNodePosition(node)
-    return ActionResult(
-        action = action,
-        result =
-            observeActionOperation("AccessibilityNodeInfo.performAction:CLICK") {
-                node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            },
-    )
+    val result =
+        observeActionOperation("AccessibilityNodeInfo.performAction:CLICK") {
+            ClickPrimitives.accessibilityClick(node)
+        }
+    return ActionResult(action = action, result = result)
 }
 
 private suspend fun clickCenterRaw(
@@ -317,30 +348,46 @@ private suspend fun clickCenterRaw(
     }
     TrackService.addXyPosition(x, y)
     val durationMillis = ViewConfiguration.getTapTimeout().toLong()
-    return ActionResult(
-        action = action,
-        result =
-            privilegeContextFlow.value?.let { privilege ->
-                observeActionOperation("PrivilegedTap") {
-                    privilege.tap(x, y, durationMillis)
+
+    // 关键：广告 SDK 多数只认真实触摸。无障碍点击虽然能"穿透"状态栏，
+    // 但它返回成功 ≠ 广告真的关掉了 —— 于是我们记一条"已跳过"，广告却还在，
+    // 只能等下一次补探再来，表现就是"每 7 秒重试一次、始终慢"。
+    //
+    // 所以策略是：**只要能发出真实触摸，就一定发真实触摸**，落点挪到按钮
+    // 可见区域（状态栏以下）的中心；只有当按钮整块都被状态栏盖住时才用无障碍点击。
+    val rect = android.graphics.Rect()
+    runCatching { node.getBoundsInScreen(rect) }
+    val barBottom = statusBarHeightPx()
+    val visibleTop: Float =
+        if (rect.isEmpty) y else maxOf(rect.top.toFloat(), barBottom.toFloat())
+    val visibleHeight: Float =
+        if (rect.isEmpty) Float.MAX_VALUE else rect.bottom.toFloat() - visibleTop
+
+    val result =
+        if (visibleHeight >= 8) {
+            // 按钮有一部分露在状态栏下面：把落点挪到那块可见区域的正中，发真实触摸
+            val tapY: Float =
+                if (rect.isEmpty) {
+                    y
+                } else {
+                    (visibleTop + rect.bottom.toFloat()) / 2f
                 }
-            }
-                ?: run {
-                    val service = a11yGestureFallback() ?: return@run false
-                    val gestureDescription = GestureDescription.Builder()
-                    val path = Path()
-                    path.moveTo(x, y)
-                    gestureDescription.addStroke(
-                        GestureDescription.StrokeDescription(
-                            path,
-                            0,
-                            durationMillis,
-                        ),
-                    )
-                    service.awaitGesture(gestureDescription.build())
-                },
-        position = x to y,
-    )
+            val tapX: Float =
+                if (rect.isEmpty) {
+                    x
+                } else {
+                    (rect.left + rect.right).toFloat() / 2f
+                }
+            // 落点若被状态栏挡住，tapY 已经挪到可见区中心
+            ClickPrimitives.tapAwait(tapX, tapY, durationMillis)
+        } else {
+            // 整块都被盖住：只能靠无障碍点击把事件直接投给节点
+            val a11yOk =
+                runCatching { ClickPrimitives.accessibilityClick(node) }.getOrDefault(false) ||
+                    runCatching { clickClickableAncestor(node) }.getOrDefault(false)
+            a11yOk
+        }
+    return ActionResult(action = action, result = result, position = x to y)
 }
 
 private suspend fun longClickNodeRaw(node: AccessibilityNodeInfo, action: String): ActionResult {

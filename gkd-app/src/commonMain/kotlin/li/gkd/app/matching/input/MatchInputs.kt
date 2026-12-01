@@ -4,13 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import li.gkd.app.util.monotonicTimeMillis
 
-/** 开屏窗口期：应用刚切过来的这段时间用更短的合流窗口 */
-private const val FAST_MERGE_WINDOW_MILLIS = 3_000L
-
-/** 开屏窗口期内的合流窗口（两帧） */
-private const val FAST_MERGE_MILLIS = 32L
-
-
 @Serializable
 enum class MatchEventKind {
     Content,
@@ -219,14 +212,9 @@ class MatchInputReducer(initial: ForegroundIdentity) {
             return MatchEventDecision.OwnAppEvent
         }
         if (key.kind == MatchEventKind.Content) {
-            // 应用刚切过来的一小段时间里窗口要短：首跳就发生在这几秒，多合并一次就少一次机会。
-            // 平时用 policy 的 100ms —— 信息流翻动时不要每 32ms 就跑一轮完整匹配。
-            val mergeMillis =
-                if (pageAgeMillis <= FAST_MERGE_WINDOW_MILLIS) FAST_MERGE_MILLIS
-                else policy.contentMergeMillis
             if (
                 lastContentAt?.let {
-                    receivedAtMillis - it < mergeMillis
+                    receivedAtMillis - it < policy.contentMergeMillis
                 } == true &&
                     pageAgeMillis > policy.pageSettleMillis &&
                     actionAgeMillis > policy.followUpWindowMillis

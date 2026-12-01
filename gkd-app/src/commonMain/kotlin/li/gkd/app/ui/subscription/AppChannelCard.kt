@@ -50,16 +50,22 @@ fun AppChannelCard(appId: String) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                "灵犀喂养",
+                "灵犀喂养 · 这个应用",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = Color(0xFF14241B),
             )
             Text(
-                if (enabled) "这个应用参与" else "这个应用不参与",
+                if (enabled) "已开启：灵犀也帮你找「跳过」等按钮" else "已关闭：只走下面的订阅规则",
                 fontSize = 12.sp,
                 color = Color(0xFF6B7C72),
                 modifier = Modifier.padding(top = 4.dp),
+            )
+            Text(
+                "默认所有应用都开启；关掉它不影响订阅规则",
+                fontSize = 11.sp,
+                color = Color(0xFF8A9C92),
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         Switch(

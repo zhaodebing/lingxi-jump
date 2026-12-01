@@ -5,6 +5,11 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import li.gkd.app.app.applicationScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +28,8 @@ import li.gkd.app.state.Loadable
 import li.gkd.app.state.MutexState
 import li.gkd.app.storage.appStorage
 import li.gkd.db.Db
+import li.gkd.app.keyword.KeywordActivation
+import li.gkd.app.keyword.KeywordSubscription
 import li.gkd.db.SubsItem
 import li.gkd.db.SubscriptionConfigStore
 import li.gkd.db.SubscriptionIds
@@ -45,6 +52,29 @@ object SubscriptionRepository {
 
     val isBusy: Boolean
         get() = updating.value
+
+    init {
+        // 三个字段决定内置订阅的内容，任何一个变了就重建一次
+        applicationScope().launch {
+            SettingsRepository.settings
+                .map {
+                    Triple(
+                        it.keywordEnabled,
+                        it.keywordText,
+                        it.keywordAppMode.filterValues { mode -> mode == "off" }.keys,
+                    )
+                }
+                .distinctUntilChanged()
+                // 不 drop 首项：启动时设置可能还没从磁盘读完（首项是默认值），
+                // 真正读完后会再来一次，那一次必须重建，否则内置订阅会停在一个错误的开关状态上。
+                .collect {
+                    runCatching {
+                        refreshKeywordSubscription()
+                        refreshFromItems()
+                    }
+                }
+        }
+    }
 
     suspend fun existingUpdateUrls(): Set<String> =
         Db.subsItemDao.queryAll().mapNotNullTo(mutableSetOf()) { it.updateUrl }
@@ -618,6 +648,43 @@ object SubscriptionRepository {
             subscription
         }
 
+    /**
+     * 灵犀喂养的开关/激活码/单应用设置变化后调用：只重建内置订阅，不重读数据库。
+     *
+     * 不做这一步的话，改了开关要等下一次订阅刷新（或重启）才生效 —— 用户会以为开关失灵。
+     */
+    fun refreshKeywordSubscription() {
+        val snapshot = snapshotFlow.value.value ?: return
+        val keywordSub = runCatching { keywordSubscription() }.getOrNull()
+        val next =
+            snapshot.copy(
+                subscriptions =
+                    if (keywordSub == null) snapshot.subscriptions - KeywordSubscription.ID
+                    else snapshot.subscriptions + (KeywordSubscription.ID to keywordSub),
+            )
+        snapshotFlow.value = Loadable.Ready(next)
+    }
+
+    /** 设置就绪后按数据库条目重建一次订阅快照（修正"初始化时设置还没读到"的偏差） */
+    private suspend fun refreshFromItems() {
+        if (snapshotFlow.value.value == null) return
+        runCatching {
+            updateMutex.withStateLock {
+                refreshRawSubscriptions(items = Db.subsItemDao.queryAll())
+            }
+        }
+    }
+
+    /** 按当前设置生成内置的灵犀喂养订阅；设置变化时会重新调用，所以开关立刻生效 */
+    private fun keywordSubscription(): RawSubscription? {
+        val store = SettingsRepository.settings.value
+        val enabled =
+            store.keywordEnabled && KeywordActivation.activated(store.keywordText)
+        if (!enabled) return null
+        val disabled = store.keywordAppMode.filterValues { it == "off" }.keys
+        return KeywordSubscription.build(disabled)
+    }
+
     private fun load(id: Long): RawSubscription {
         return files.load(id)
     }
@@ -647,6 +714,13 @@ object SubscriptionRepository {
             } catch (e: Exception) {
                 errors[item.id] = e
             }
+        }
+        // 灵犀跳跃：内置订阅每次随刷新一起重建（不进数据库，不可编辑）。
+        // 不启用时直接把它从快照里摘掉，避免出现"订阅在、但组被判定关闭"的中间状态。
+        runCatching {
+            val keywordSub = keywordSubscription()
+            if (keywordSub == null) subscriptions.remove(KeywordSubscription.ID)
+            else subscriptions[KeywordSubscription.ID] = keywordSub
         }
         val nextSnapshot =
             previous.copy(

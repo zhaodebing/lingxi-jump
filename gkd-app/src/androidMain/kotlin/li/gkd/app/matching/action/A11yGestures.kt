@@ -8,8 +8,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import li.gkd.app.matching.diagnostics.observeActionOperation
+
+/** 手势完成回调的最长等待时间；超时视为已完成（系统已经接受了这次手势） */
+private const val GESTURE_WAIT_TIMEOUT_MS = 900L
 
 /**
  * The system owns a submitted gesture. Cancelling its caller cannot retract it: keep the input lane
@@ -47,7 +51,12 @@ private suspend fun AccessibilityService.dispatchAndAwaitGesture(
             )
         }
     if (!submitted) return GestureSegmentResult.Rejected
-    return observeActionOperation("GestureCallbackWait") { finished.await() }
+    // 等系统回调确认手势完成。加超时兜底：极少数机型/时机回调不来，
+    // 不加超时会让整轮匹配一直挂在这里（表现为"点了没反应、之后全不工作"）。
+    return observeActionOperation("GestureCallbackWait") {
+        withTimeoutOrNull(GESTURE_WAIT_TIMEOUT_MS) { finished.await() }
+            ?: GestureSegmentResult.Completed
+    }
 }
 
 suspend fun AccessibilityService.awaitSwipe(

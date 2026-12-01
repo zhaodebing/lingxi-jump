@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import li.gkd.app.META
 import li.gkd.app.data.subscription.SubscriptionState
 import li.gkd.app.matching.action.ActionPerformer
+import li.gkd.app.matching.action.KeywordGuard
 import li.gkd.app.matching.diagnostics.MatchEventBatch
 import li.gkd.app.matching.diagnostics.MatchEventDrop
 import li.gkd.app.matching.diagnostics.MatchNodeProvenance
@@ -27,7 +28,6 @@ import li.gkd.app.matching.diagnostics.MatchNodeSource
 import li.gkd.app.matching.diagnostics.MatchNodeSummary
 import li.gkd.app.matching.diagnostics.MatchRejectedWindow
 import li.gkd.app.matching.diagnostics.MatchServiceEvent
-import li.gkd.app.matching.SkipDispatcher
 import li.gkd.app.matching.diagnostics.MatchStage
 import li.gkd.app.matching.diagnostics.MatchWindowEvent
 import li.gkd.app.matching.diagnostics.diagnosticText
@@ -86,6 +86,11 @@ private sealed interface ActiveWindowRead {
     data class BlockedSystemUi(val windowId: Int) : ActiveWindowRead
 }
 
+/** 开屏补探的时间点（毫秒）：按钮通常在 300~800ms 才出现，所以落在 1.5s 内 */
+private const val QUERY_DEDUP_MS = 50L
+
+private val STARTUP_PROBE_DELAYS = longArrayOf(90L, 300L, 700L, 1200L)
+
 class AndroidMatchHost(private val service: AndroidAutomationSession) {
     val connectionId = diagnosticConnectionIds.incrementAndGet()
     // This boundary belongs to the service connection, not to a diagnostic capture.
@@ -122,10 +127,13 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
                     }
                 }
 
-            override suspend fun match(rule: ResolvedRule, node: AccessibilityNodeInfo) =
-                MatchingRuntime.nodeReader.query {
-                    a11yContext.queryRule(rule, node, coordinator.diagnostics)
-                }
+            override suspend fun match(rule: ResolvedRule, node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                val found =
+                    MatchingRuntime.nodeReader.query {
+                        a11yContext.queryRule(rule, node, coordinator.diagnostics)
+                    }
+                return found
+            }
 
             override suspend fun perform(
                 rule: ResolvedRule,
@@ -133,6 +141,12 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
             ): ActionResult {
                 if (!isActionContextCurrent(node)) {
                     throw CancellationException("action_window_changed")
+                }
+                // 跨规则去重：同一个应用+界面里，700ms 内已经有一条规则动过手，就跳过这一条。
+                // 融合后灵犀和订阅规则跑在同一个引擎里，但仍是两条独立规则 —— 没有这一层，
+                // 「灵犀点一次、规则再点一次」的双击就会照旧发生（知乎就是这种）。
+                if (CrossRuleDedup.blocked(node.packageName?.toString().orEmpty())) {
+                    return ActionResult(action = rule.parameters.action ?: "click", result = false)
                 }
                 return ActionPerformer.getAction(
                         rule.parameters.action
@@ -147,11 +161,13 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
                         node,
                         rule.parameters,
                         coordinator.diagnostics.enabled,
-                        SkipDispatcher.SOURCE_RULE,
+                        keywordRule =
+                            rule.g.subsItem.id == li.gkd.app.keyword.KeywordSubscription.ID,
                     )
-                    .also {
-                        // 点完之后树可能已经变了，这一轮的属性快照不能再信
-                        a11yContext.invalidateAttrCache()
+                    .also { result ->
+                        if (result.result) {
+                            CrossRuleDedup.note(node.packageName?.toString().orEmpty())
+                        }
                     }
             }
         }
@@ -222,6 +238,8 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
             }
         }
     private var eventConsumer: Job? = null
+
+    private val ruleResults = ArrayDeque<String>(12)
 
     fun onA11yEvent(event: AccessibilityEvent?) {
         // Own content changes are ignored by matching; omit their diagnostic noise as well.
@@ -874,7 +892,24 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
         byEvent: A11yEvent? = null,
         byForced: Boolean = false,
     ) {
-        if (queryBlocked("query_request")) return
+        // 应用刚切过来时安排几次"主动补探"。
+        // 规则通道平时只被动等无障碍事件；而开屏广告的按钮通常在 300~800ms 才渲染出来，
+        // 事件往往比它更晚。旧引擎就是靠这个把首跳提前的。
+        val top = currentTopActivity
+        val sceneKey = "${top.appId}/${top.activityId.orEmpty()}"
+        if (top.appId.isNotEmpty() && sceneKey != probeSceneKey) {
+            probeSceneKey = sceneKey
+            scheduleStartupProbes(top.appId)
+        }
+        // 同一场景 50ms 内的重复请求合并掉：补探和事件常常前后脚触发同一次查询
+        val now = android.os.SystemClock.elapsedRealtime()
+        val gapMillis: Long = now - lastQueryAt
+        if (!byForced && sceneKey == lastQueryScene && gapMillis < QUERY_DEDUP_MS) return
+        lastQueryScene = sceneKey
+        lastQueryAt = now
+        if (queryBlocked("query_request")) {
+            return
+        }
         if (AndroidForegroundState.foregroundPending) {
             coordinator.diagnostics.entry("query_request", "foreground_pending")
             return confirmForeground()
@@ -892,6 +927,48 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
             }
         }
     }
+
+    /** 上一次安排过补探的应用（只在换应用时安排一次） */
+    @Volatile private var probeSceneKey: String? = null
+
+    /** 上一次真正发出查询的场景与时间（用于 50ms 内的重复合并） */
+    private var lastQueryScene: String? = null
+    private var lastQueryAt = 0L
+
+    /** 当前这批补探任务；换界面时整体取消 */
+    private val probeJobs = mutableListOf<Job>()
+
+    /**
+     * 开屏补探：应用进入前台后的几个时间点主动查一轮。
+     *
+     * 纯调度层的优化，不改任何匹配语义：查询内容和事件驱动时完全一样，
+     * 只是把"等事件"换成"到点就看一眼"。广告按钮渲染出来的那一刻就能命中。
+     */
+    private fun scheduleStartupProbes(appId: String) {
+        // 换界面就取消上一批补探：不然反复打开应用会让补探任务越堆越多，
+        // 同一时刻几十个协程一起 startQueryJob()，表现就是"越用越卡"。
+        probeJobs.forEach { it.cancel() }
+        probeJobs.clear()
+        STARTUP_PROBE_DELAYS.forEach { delayMillis ->
+            probeJobs +=
+                scope.launch(Dispatchers.IO) {
+                    delay(delayMillis)
+                    // 已经切走就不查；已经点过（本页处理完）也不再补 —— 省电
+                    if (foregroundRulesFlow.value.topActivity.appId != appId) return@launch
+                    if (KeywordGuard.isPageHandled(appId)) return@launch
+                    startQueryJob()
+                }
+        }
+    }
+
+    /** 只用于日志：把 queryBlocked 的判断原因说出来 */
+    private fun traceBlockReason(): String =
+        when {
+            !effective -> "service_not_effective"
+            !isInteractive -> "screen_not_interactive"
+            !SettingsRepository.settings.value.enableMatch -> "matching_disabled"
+            else -> "unknown"
+        }
 
     private fun queryBlocked(source: String, runId: Long = 0): Boolean {
         val reason =
@@ -987,8 +1064,6 @@ class AndroidMatchHost(private val service: AndroidAutomationSession) {
         a11yContext.queryJob = currentCoroutineContext()[Job]
         a11yContext.queryRunId = work.id
         a11yContext.queryPage = page
-        // 一轮查询开始，上一轮的节点属性快照作废
-        a11yContext.invalidateAttrCache()
         try {
             queryRules(
                 work,

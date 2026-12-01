@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -22,11 +24,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,14 +65,15 @@ fun KeywordPage() {
     LxPage(title = "灵犀喂养", onBack = mainVm.navigator::pop) {
         LxGroup(null) {
             LxSwitchRow(
-                title = "灵犀喂养",
+                title = "灵犀喂养（全局）",
                 // 码不对时开关不可能是"开着"：引擎本来就要求码正确才会动作
                 checked = activated && store.keywordEnabled,
                 subtitle =
                     when {
-                        activated && store.keywordEnabled -> "已开启 · 内置词表生效中"
-                        activated -> "已激活 · 当前关闭"
-                        draft.isBlank() -> "未激活，填对激活码才会工作"
+                        activated && store.keywordEnabled ->
+                            "已开启 · 对所有应用生效，个别应用可在应用页单独关"
+                        activated -> "已激活 · 当前关闭（全局不参与）"
+                        draft.isBlank() -> "未激活：填对激活码后，才会在所有应用上生效"
                         else -> "激活码不对，请检查后重试"
                     },
                 onText = "开着",
@@ -125,5 +130,6 @@ fun KeywordPage() {
 
         Spacer(Modifier.height(6.dp))
         LxNote("订阅规则自己会跑，两边互不影响。")
+
     }
 }

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MatchTimingPolicy(
-    // 内容变化事件的合流窗口（稳态）。开屏那几秒会自动缩短到 32ms，见 MatchInputs.acceptEvent
+    // 内容变化事件的合流窗口，与上游默认一致
     val contentMergeMillis: Long = 100,
     val foregroundRetryMillis: Long = 100,
     val foregroundWaitMillis: Long = 3000,

@@ -101,11 +101,11 @@ abstract class A11yService : AccessibilityService(), AndroidAutomationSession {
         // 灵犀喂养：独立引擎，不经过规则管线
         if (event != null) {
             when (event.eventType) {
-                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ->
-                    li.gkd.app.keyword.KeywordSkipEngine.noteTouchStart()
-                AccessibilityEvent.TYPE_TOUCH_INTERACTION_END ->
-                    li.gkd.app.keyword.KeywordSkipEngine.noteTouchEnd()
-                else -> li.gkd.app.keyword.KeywordSkipEngine.onA11yEvent(this, event)
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> Unit
+                AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> Unit
+                // 灵犀喂养已改为内置订阅（走同一条规则通道），独立引擎停用 —— 单通道验证。
+                // 回退方式：把这一行换成 KeywordSkipEngine.onA11yEvent(this, event)
+                else -> Unit
             }
         }
     }

@@ -54,9 +54,8 @@ private constructor(
                 actionDelay = rule.actionDelay ?: group.actionDelay ?: 0L,
                 matchTime = rule.matchTime ?: group.matchTime,
                 forcedTime = rule.forcedTime ?: group.forcedTime ?: 0L,
-                // 灵犀跳跃：默认走快查。没有字面量的规则本来就没有快查入口，行为不变；
-                // 带字面量的规则 1~2 次跨进程调用就能定位，快查结果为空时 querySingleSelector 会回退整树。
-                matchOptions = MatchOptions(fastQuery = (rule.fastQuery ?: group.fastQuery) ?: true),
+                // 与上游一致：快查只在规则/分组显式开启时使用
+                matchOptions = MatchOptions(fastQuery = (rule.fastQuery ?: group.fastQuery) ?: false),
                 matchRoot = rule.matchRoot ?: group.matchRoot ?: false,
                 order = rule.order ?: group.order ?: 0,
                 actionCdKey = actionCdKey,

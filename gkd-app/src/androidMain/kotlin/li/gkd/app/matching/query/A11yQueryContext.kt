@@ -72,15 +72,6 @@ class A11yQueryContext(
     private var parentCache = LruCache<AccessibilityNodeInfo, AccessibilityNodeInfo>(MAX_CACHE_SIZE)
     val rootCache = atomic<AccessibilityNodeInfo?>(null)
 
-    /**
-     * 灵犀跳跃：一轮查询内的节点属性快照。
-     *
-     * 一个应用挂几十条规则时，同一棵树会被反复读同样的 text / desc / bounds ——
-     * 每条规则都重新跨一次进程。这里按"节点 → 属性"缓存，一轮查询结束就作废；
-     * 页面变了（清缓存）或刚点完一下，也立刻作废。
-     */
-    private var attrCache = LruCache<AccessibilityNodeInfo, HashMap<String, Any?>>(MAX_CACHE_SIZE)
-
     private fun clearChildCache(
         node: AccessibilityNodeInfo,
         visitedNodes: MutableSet<AccessibilityNodeInfo> = mutableSetOf(),
@@ -93,19 +84,7 @@ class A11yQueryContext(
         }
     }
 
-    /** 一轮查询开始、点了一下、页面变了：属性快照都要立即作废 */
-    fun invalidateAttrCache() {
-        if (attrCache.size() == 0) return
-        try {
-            attrCache.evictAll()
-        } catch (_: Exception) {
-            // 某些机型上 LruCache 会自己变得不一致（见 clearNodeCache 的说明）
-            attrCache = LruCache(MAX_CACHE_SIZE)
-        }
-    }
-
     fun clearNodeCache(eventNode: AccessibilityNodeInfo? = null) {
-        invalidateAttrCache()
         if (rootCache.value?.packageName != currentTopActivity.appId) {
             rootCache.value = null
         }
@@ -392,15 +371,6 @@ class A11yQueryContext(
 
     private fun getCacheAttr(node: AccessibilityNodeInfo, name: String): Any? {
         metrics?.attribute()
-        if (name == "parent" || name == "index" || name == "depth") return readAttr(node, name)
-        val values = attrCache.get(node) ?: HashMap<String, Any?>(8).also { attrCache.put(node, it) }
-        if (values.containsKey(name)) return values[name]
-        val value = readAttr(node, name)
-        values[name] = value
-        return value
-    }
-
-    private fun readAttr(node: AccessibilityNodeInfo, name: String): Any? {
         return when (name) {
             "id" -> node.viewIdResourceName
             "vid" -> getTempVid(node)

@@ -33,7 +33,17 @@ object RuleGroupSummaryBuilder {
         val appAllGroups = HashMap<String, List<ResolvedAppGroup>>()
         val globalGroups = mutableListOf<ResolvedGlobalGroup>()
 
+        val debugLines = mutableListOf<String>()
+        val passed = HashMap<Long, Int>()
         subscriptions.forEach { (subsItem, subscription) ->
+            debugLines.add(
+                "${subscription.name}(${subsItem.id}) 组=${subscription.globalGroups.size} " +
+                    "有效组=${subscription.globalGroups.count { it.valid }} " +
+                    "enable=${subscription.globalGroups.joinToString(",") { it.enable?.toString() ?: "null" }}",
+            )
+            subscription.globalGroups
+                .filterNot { it.valid }
+                .forEach { bad -> debugLines.add("无效组 ${bad.key}: ${bad.validationError}") }
             subscription.globalGroups
                 .filter { group ->
                     RuleGroupPolicy.getGroupEnabled(
@@ -50,6 +60,7 @@ object RuleGroupSummaryBuilder {
                             config = globalConfigByKey[subsItem.id to group.key],
                         )
                     globalGroups.add(resolvedGroup)
+                    passed[subsItem.id] = (passed[subsItem.id] ?: 0) + 1
                 }
 
             subscription.apps
@@ -121,6 +132,16 @@ object RuleGroupSummaryBuilder {
                         ) == true
                     }
                 }
+        debugLines.add(
+            "进组：" +
+                subscriptions.joinToString(" ") { (item, sub) ->
+                    "${sub.name.take(4)}=${passed[item.id] ?: 0}"
+                },
+        )
+        debugLines.add(
+            "最终全局组=${globalGroups.size}（订阅数=${subscriptions.size}） " +
+                "酷安=${globalCounts["com.coolapk.market"] ?: -1} 美柚=${globalCounts["com.lingan.seeyou"] ?: -1}",
+        )
         return RuleGroupSummary(
             appIdToGlobalGroupCount = globalCounts,
             globalGroups = globalGroups,
